@@ -41,7 +41,7 @@ export function RolesTableSection({
       {loading ? (
         <div className="space-y-2">
           {[...Array(4)].map((_, index) => (
-            <div key={index} className="flex items-center gap-4">
+            <div key={index} className="flex flex-wrap items-center gap-4">
               <Skeleton className="h-6 w-1/4" />
               <Skeleton className="h-6 w-1/2" />
               <Skeleton className="h-8 w-10" />

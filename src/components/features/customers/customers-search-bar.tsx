@@ -34,7 +34,7 @@ export function CustomersSearchBar({
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Buscar por nombre, email o RUC..."
-        className="w-64"
+        className="w-full sm:w-64"
         aria-label="Buscar clientes"
         disabled={disabled}
       />

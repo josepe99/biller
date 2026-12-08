@@ -8,7 +8,10 @@ import { useCartManager } from '@/hooks/billing/useCartManager'
 import { InvoiceHistoryModal } from './ui/InvoiceHistoryModal'
 import { createSaleAction } from '@/lib/actions/saleActions'
 import { Card, CardContent } from '@/components/ui/card'
-import { sampleProducts } from '@/lib/data/sample-data'
+import { getProductByBarcodeAction } from '@/lib/actions/productActions'
+import { ScanButton } from '@/components/ui/barcode-scanner'
+import { parseScannedCode } from '@/lib/utils/scan'
+import { toast } from '@/hooks/use-toast'
 import ProductSearchModal from './product-search-modal'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { BillingSummary } from './ui/BillingSummary'
@@ -82,21 +85,26 @@ export default function BillingModule() {
   const { iva5PercentAmount, iva10PercentAmount, total } = cartTotals
 
   // Main search logic (remains here, as it's UI orchestration)
-  const handleMainSearch = () => {
-    const lowerCaseSearchTerm = searchTerm.toLowerCase().trim()
-    if (!lowerCaseSearchTerm) {
+  // Exact barcode match adds straight to the cart; otherwise open the search modal.
+  const searchByCode = async (rawTerm: string) => {
+    const term = parseScannedCode(rawTerm)
+    if (!term) {
       setIsSearchModalOpen(true)
       return
     }
-    const exactProduct = sampleProducts.find(p => p.id.toLowerCase() === lowerCaseSearchTerm)
-    if (exactProduct) {
-      addProductToCart(exactProduct)
+    const product = await getProductByBarcodeAction(term)
+    if (product) {
+      addProductToCart(product as Product)
       setSearchTerm('')
       setIsSearchModalOpen(false)
+      toast({ title: 'Producto agregado', description: product.name })
     } else {
+      setSearchTerm(term)
       setIsSearchModalOpen(true)
     }
   }
+
+  const handleMainSearch = () => searchByCode(searchTerm)
 
   const handleProductSelection = (product: Product) => {
     addProductToCart(product)
@@ -139,6 +147,7 @@ export default function BillingModule() {
               onKeyPress={(e) => e.key === 'Enter' && handleMainSearch()}
               className="flex-grow"
             />
+            <ScanButton onScan={searchByCode} />
             <Button onClick={handleMainSearch} className="bg-orange-500 hover:bg-orange-600">
               <Search className="mr-2 h-4 w-4" /> Buscar
             </Button>

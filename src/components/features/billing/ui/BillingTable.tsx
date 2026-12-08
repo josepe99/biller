@@ -58,7 +58,7 @@ export function BillingTable({
             </TableRow>
           ) : (
             items.map((item: any) => (
-              <TableRow key={item.id} className={lastAddedProductId === item.id ? 'bg-orange-50 transition-colors duration-500' : ''}>
+              <TableRow key={item.id} className={lastAddedProductId === item.id ? 'bg-orange-50 dark:bg-orange-500/10 transition-colors duration-500' : ''}>
                 <TableCell className="font-mono text-sm">{item.barcode}</TableCell>
                 <TableCell className="font-medium">{item.name}</TableCell>
                 <TableCell className="text-right">{formatPYG(item.unitPriceWithIVA || item.unitPrice || 0)}</TableCell>

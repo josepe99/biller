@@ -5,7 +5,6 @@ import { ProtectedRoute } from './protected-route'
 
 // Define public routes that don't require authentication
 const PUBLIC_ROUTES = [
-  '/welcome',
   '/login',
   '/register',
   '/unauthorized'

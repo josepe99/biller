@@ -61,6 +61,18 @@ export async function getLowStockCountAction(threshold?: number) {
   }
 }
 
+/** Exact barcode lookup. Intentionally open to any authenticated user (no permission check). */
+export async function getProductByBarcodeAction(barcode: string) {
+  try {
+    const code = barcode.trim();
+    if (!code) return null;
+    return await productController.getProductByBarcode(code);
+  } catch (error) {
+    console.error('Error getting product by barcode:', error);
+    return null;
+  }
+}
+
 export async function searchProductsAction(query: string) {
   try {
     return await productController.searchProducts(query);

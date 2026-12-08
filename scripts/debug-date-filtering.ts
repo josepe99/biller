@@ -1,5 +1,5 @@
-import { reportsDatasource } from '../lib/datasources/reports.datasource';
-import { prisma } from '../lib/prisma';
+import { reportsDatasource } from '../src/lib/datasources/reports.datasource';
+import { prisma } from '../src/lib/prisma';
 
 async function debugDateFiltering() {
   console.log('Debugging date filtering in reports...\n');

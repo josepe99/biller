@@ -146,8 +146,8 @@ export function SaleEditModal({ saleId, saleNumber, currentStatus, currentNotes,
               {(status === 'CANCELLED' || status === 'REFUNDED') && currentStatus !== status && (
                 <div className={`text-sm p-3 rounded-lg ${
                   status === 'CANCELLED' 
-                    ? 'text-red-600 bg-red-50' 
-                    : 'text-orange-600 bg-orange-50'
+                    ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10' 
+                    : 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-500/10'
                 }`}>
                   <div className="font-medium">⚠️ Atención</div>
                   <div>

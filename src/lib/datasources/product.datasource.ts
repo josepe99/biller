@@ -28,6 +28,26 @@ export class ProductDatasource {
         unity: (product as any).unity || 'UN',
       }));
     }
+  /** Exact barcode match (used by scanners). Returns null when not found. */
+  async getProductByBarcode(barcode: string) {
+    const product = await prisma.product.findFirst({
+      where: { barcode, deletedAt: null },
+      include: { category: true },
+    });
+    if (!product) return null;
+    return {
+      id: product.id,
+      barcode: product.barcode || '',
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
+      category: product.category?.name || 'Sin categoría',
+      iva: (product as any).iva || 10,
+      discount: (product as any).discount || 0,
+      unity: (product as any).unity || 'UN',
+    };
+  }
+
   async getAllProducts(limit?: number) {
     const products = await prisma.product.findMany({
       include: {

@@ -26,8 +26,8 @@ export default function RootLayout({
     <html lang="es" suppressHydrationWarning className={roboto.className}><body>
       <ThemeProvider
         attribute="class"
-        defaultTheme="light" // Force light mode
-        enableSystem={false} // Disable system theme detection
+        defaultTheme="light" // Light by default; users switch with the header toggle
+        enableSystem={false} // Only two options: light and dark
         disableTransitionOnChange
       >
         <AuthProvider>

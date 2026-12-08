@@ -434,7 +434,7 @@ export default function InvoiceManagement({
             ) : null}
             <CardTitle>Facturas</CardTitle>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -454,7 +454,7 @@ export default function InvoiceManagement({
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-2">
             <Label htmlFor="search">
               <span className="flex items-center gap-2 text-sm font-medium">
@@ -575,7 +575,7 @@ export default function InvoiceManagement({
             </Button>
           </div>
         </div>
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>
             Mostrando {pageRange.from}-{pageRange.to} de {totalCount} factura
             {totalCount === 1 ? "" : "s"}

@@ -1,4 +1,4 @@
-const { reportsDatasource } = require('../lib/datasources/reports.datasource');
+const { reportsDatasource } = require('../src/lib/datasources/reports.datasource');
 
 async function testDateFiltering() {
   console.log('Testing date filtering in reports...\n');

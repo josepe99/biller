@@ -109,7 +109,7 @@ export default function OpenCashRegisterModal({ open, onOpenChange, onSubmit, lo
               disabled={loading}
             />
           </div>
-          {error && <div className="text-red-600 text-sm">{error}</div>}
+          {error && <div className="text-red-600 dark:text-red-400 text-sm">{error}</div>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Cancelar</Button>

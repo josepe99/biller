@@ -17,27 +17,27 @@ El sistema de autenticación implementado protege toda la aplicación POS con la
 
 ### Componentes Principales
 
-#### 1. AuthProvider (`components/auth/auth-provider.tsx`)
+#### 1. AuthProvider (`src/components/auth/auth-provider.tsx`)
 - Maneja el estado global de autenticación
 - Valida sesiones al iniciar la aplicación
 - Proporciona contexto de autenticación a toda la app
 
-#### 2. AuthWrapper (`components/auth/auth-wrapper.tsx`)
+#### 2. AuthWrapper (`src/components/auth/auth-wrapper.tsx`)
 - Protege automáticamente todas las rutas
 - Define rutas públicas, de administrador y de manager
 - Aplica protección basada en roles
 
-#### 3. ProtectedRoute (`components/auth/protected-route.tsx`)
+#### 3. ProtectedRoute (`src/components/auth/protected-route.tsx`)
 - Componente para proteger rutas específicas
 - Valida autenticación y autorización
 - Redirige a login o página de no autorizado
 
-#### 4. SessionManager (`lib/utils/session-manager.ts`)
+#### 4. SessionManager (`src/lib/utils/session-manager.ts`)
 - Maneja validación de sesiones en background
 - Singleton para gestión centralizada de sesiones
 - Valida sesiones cada 5 minutos automáticamente
 
-#### 5. Middleware (`middleware.ts`)
+#### 5. Middleware (`src/middleware.ts`)
 - Protección a nivel de servidor
 - Valida sesiones para cada request
 - Controla acceso a APIs y páginas

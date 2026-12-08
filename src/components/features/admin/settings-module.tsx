@@ -230,8 +230,8 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
   return (
     <CardContent className="flex-grow flex flex-col space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -266,8 +266,8 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
           settings.map((setting) => (
             <Card key={setting.id}>
               <CardContent className="py-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2">
                       <h3 className="font-semibold">{setting.name}</h3>
                       <Badge variant="secondary">{typeof setting.values}</Badge>
@@ -375,7 +375,7 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
                 disabled
               />
             </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <Label>Creado</Label>
                 <p className="text-muted-foreground">

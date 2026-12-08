@@ -13,6 +13,7 @@ import { Settings as SettingsIcon, Plus, Edit, Eye, Save, X, ArrowLeft } from "l
 import { Settings } from "@prisma/client";
 import { getSettingsAction, createSettingsAction, updateSettingsAction } from "@/lib/actions/settingActions";
 import { toast } from "@/hooks/use-toast";
+import { InactivitySettingsCard } from "@/components/features/admin/settings/inactivity-settings-card";
 import { SettingsHeader } from "@/components/features/admin/settings/settings-header";
 import { SettingsTableSection } from "@/components/features/admin/settings/settings-table-section";
 import { SettingsFormDialog } from "@/components/features/admin/settings/settings-form-dialog";
@@ -177,6 +178,8 @@ export default function SettingsPage() {
   }
 
   return (
+    <div className="space-y-4">
+    <InactivitySettingsCard canEdit={canUpdate} />
     <Card className="h-full flex flex-col">
       <SettingsHeader
         canCreate={canCreate}
@@ -220,5 +223,6 @@ export default function SettingsPage() {
         settings={viewingSettings}
       />
     </Card>
+    </div>
   );
 }

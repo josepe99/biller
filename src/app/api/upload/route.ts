@@ -1,0 +1,35 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  ALLOWED_IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  fileUrl,
+  uploadImage,
+} from "@/lib/storage";
+
+export const runtime = "nodejs";
+
+export async function POST(request: NextRequest) {
+  if (!request.cookies.get("sessionId")?.value) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "Archivo requerido" }, { status: 400 });
+  }
+  if (!ALLOWED_IMAGE_TYPES[file.type]) {
+    return NextResponse.json({ error: "Tipo de archivo no permitido" }, { status: 415 });
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return NextResponse.json({ error: "Archivo demasiado grande (máx. 5 MB)" }, { status: 413 });
+  }
+
+  try {
+    const key = await uploadImage(Buffer.from(await file.arrayBuffer()), file.type);
+    return NextResponse.json({ key, url: fileUrl(key) });
+  } catch (error) {
+    console.error("Upload error:", error);
+    return NextResponse.json({ error: "Error al subir el archivo" }, { status: 500 });
+  }
+}

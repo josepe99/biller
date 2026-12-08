@@ -43,6 +43,8 @@ export class CashRegisterController {
     totalOther?: number;
     expectedMoney?: any;
     missingMoney?: any;
+    /** Automatic closes (inactivity): assume the counted amounts equal the expected ones. */
+    assumeExactCount?: boolean;
   }) {
     // Fetch existing cash register to get openedAt, checkoutId and openedById
     const existing = await this.cashRegisterDatasource.getById(params.id);
@@ -91,7 +93,7 @@ export class CashRegisterController {
 
   // Compute missingMoney = expected - finalAmounts (per method)
     const missing: Record<string, number> = {};
-    const finals = params.finalAmounts ?? {};
+    const finals = params.assumeExactCount ? { ...expected } : (params.finalAmounts ?? {});
     // include all keys from expected and finals
     const keys = new Set<string>([...Object.keys(expected), ...Object.keys(finals)]);
     for (const k of keys) {

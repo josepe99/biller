@@ -89,7 +89,7 @@ export function PaymentMethodsDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button className="col-span-2 bg-orange-500 hover:bg-orange-600 text-lg py-6" disabled={!!cartIsEmpty || !!checkoutClosed || !isCashRegisterOpen}>
-          <DollarSign className="mr-2 h-5 w-5" /> Pagar
+          <DollarSign className="mr-2 h-5 w-5" /> Cobrar
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -155,7 +155,7 @@ export function PaymentMethodsDialog({
             <div>Total a pagar: <b>{formatParaguayanCurrency(total)}</b></div>
             <div>Total ingresado: <b>{formatParaguayanCurrency(totalPaid)}</b></div>
             {change > 0 && hasCash && (
-              <div className="text-green-600">Cambio: <b>{formatParaguayanCurrency(change)}</b></div>
+              <div className="text-green-600 dark:text-green-400">Cambio: <b>{formatParaguayanCurrency(change)}</b></div>
             )}
           </div>
         </div>

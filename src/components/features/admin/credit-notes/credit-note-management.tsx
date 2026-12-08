@@ -632,8 +632,8 @@ export default function CreditNoteManagement({ onBack, standalone = false }: Cre
 
   return (
     <Card className="h-full flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div className="flex items-center gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {standalone ? (
             <Link href="/admin">
               <Button variant="ghost" size="sm" className="flex items-center gap-2">
@@ -649,7 +649,7 @@ export default function CreditNoteManagement({ onBack, standalone = false }: Cre
           )}
           <CardTitle className="text-orange-500">Notas de crédito</CardTitle>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" onClick={refresh} disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}Recargar
           </Button>

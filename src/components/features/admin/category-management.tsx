@@ -79,8 +79,8 @@ export default function CategoryManagement({ onBack, standalone = false }: Categ
 
   return (
     <Card className="h-full flex flex-col overflow-hidden">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div className="flex items-center">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center">
           {!standalone && onBack && (
             <Button variant="ghost" size="icon" onClick={onBack} className="mr-2">
               <ChevronLeft className="h-5 w-5" />
@@ -125,7 +125,7 @@ export default function CategoryManagement({ onBack, standalone = false }: Categ
       </CardHeader>
       <CardContent className="flex-grow p-4">
         {canRead ? (
-          <div className="overflow-auto border rounded-lg h-[calc(100vh-230px)]">
+          <div className="overflow-auto border rounded-lg h-[calc(100dvh-230px)] min-h-[320px]">
             <Table className="min-w-full table-auto">
               <TableHeader>
                 <TableRow>

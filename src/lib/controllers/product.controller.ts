@@ -6,6 +6,10 @@ export class ProductController {
    * Busca productos por coincidencia parcial en nombre o código de barras
    * @param query texto a buscar
    */
+  async getProductByBarcode(barcode: string) {
+    return await this.productDatasource.getProductByBarcode(barcode);
+  }
+
   async searchProducts(query: string) {
     return await this.productDatasource.searchProducts(query);
   }

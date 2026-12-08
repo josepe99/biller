@@ -205,7 +205,7 @@ function CustomersPageContent() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto p-6">
+      <div className="mx-auto p-3 sm:p-6">
         <CustomersHeader
           canCreate={canCreate}
           onBack={handleBack}

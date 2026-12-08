@@ -1,5 +1,5 @@
-import { permissions } from '../lib/constants/permissions'
-import { hashPassword } from '../lib/utils/auth'
+import { permissions } from '../src/lib/constants/permissions'
+import { hashPassword } from '../src/lib/utils/auth'
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()

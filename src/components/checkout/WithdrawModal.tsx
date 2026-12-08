@@ -79,7 +79,7 @@ export default function WithdrawModal({ open, onOpenChange, onSubmit, loading = 
             />
           </div>
 
-          {error && <div className="text-red-600 text-sm">{error}</div>}
+          {error && <div className="text-red-600 dark:text-red-400 text-sm">{error}</div>}
         </div>
 
         <DialogFooter>

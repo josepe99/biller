@@ -75,10 +75,10 @@ export function BillingSummary({
               <p className="text-sm">{displayData.date && new Date(displayData.date).toLocaleString('es-PY')}</p>
             </div>
             {displayData.customerRuc && (
-              <div className="mb-4 p-3 border rounded-lg bg-blue-50">
-                <h4 className="text-sm font-medium text-blue-700 mb-1">Cliente</h4>
+              <div className="mb-4 p-3 border rounded-lg bg-blue-50 dark:bg-blue-500/10">
+                <h4 className="text-sm font-medium text-blue-700 dark:text-blue-300 mb-1">Cliente</h4>
                 <p className="text-sm font-medium">{displayData.customerName}</p>
-                <p className="text-xs text-blue-600">RUC: {displayData.customerRuc}</p>
+                <p className="text-xs text-blue-600 dark:text-blue-400">RUC: {displayData.customerRuc}</p>
               </div>
             )}
           </>
@@ -90,7 +90,7 @@ export function BillingSummary({
         </div>
       </div>
       {displayData.isCurrentSale && (
-        <div className="grid grid-cols-2 gap-4 mt-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
           <PaymentMethodsDialog
             open={isPaymentModalOpen}
             setOpen={setIsPaymentModalOpen}

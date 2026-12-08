@@ -12,7 +12,7 @@ export function SaleInvoiceHeader({ saleNumber, createdAt }: SaleInvoiceHeaderPr
         <Receipt className="text-orange-500 h-6 w-6" />
         <span className="text-2xl font-bold text-orange-500">Factura #{saleNumber}</span>
       </div>
-      <div className="flex items-center gap-2 text-gray-500">
+      <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
         <Calendar className="h-5 w-5" />
         <span>{createdAt ? new Date(createdAt).toLocaleString() : '-'}</span>
       </div>

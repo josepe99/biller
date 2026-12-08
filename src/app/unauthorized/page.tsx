@@ -12,19 +12,19 @@ export const metadata: Metadata = {
 
 export default function UnauthorizedPage() {
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
+    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-background">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-            <AlertTriangle className="h-6 w-6 text-red-600" />
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-500/20">
+            <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
           </div>
-          <CardTitle className="text-red-600">Unauthorized Access</CardTitle>
+          <CardTitle className="text-red-600 dark:text-red-400">Unauthorized Access</CardTitle>
           <CardDescription>
             You do not have permission to access this page. Please contact your administrator if you believe this is an error.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center space-y-4">
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-gray-600 dark:text-gray-400">
             <p>If you need access to this feature:</p>
             <ul className="mt-2 text-left space-y-1">
               <li>• Contact your system administrator</li>

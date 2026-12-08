@@ -362,7 +362,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="flex h-full flex-col gap-6 p-6">
+      <div className="flex h-full flex-col gap-4 p-1 sm:gap-6 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
@@ -385,7 +385,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Filtros</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-5">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5">
             <div className="space-y-2">
               <Label>Año</Label>
               <Input
@@ -518,7 +518,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
               Ventas por usuario
             </TabsTrigger>
           </TabsList>
-          <div className="flex-1 space-y-4">
+          <div className="min-w-0 flex-1 space-y-4">
             <TabsContent value="daily" className="mt-0">
               <Card className="h-full">
                 <CardHeader className="space-y-4">
@@ -568,7 +568,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="grid gap-4 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                     <Card>
                       <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -917,7 +917,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
   }
 
   return (
-    <div className="flex h-full flex-col gap-6 p-6">
+    <div className="flex h-full flex-col gap-4 p-1 sm:gap-6 sm:p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
@@ -940,7 +940,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Filtros</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-5">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5">
           <div className="space-y-2">
             <Label>Año</Label>
             <Input
@@ -1073,7 +1073,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
             Ventas por usuario
           </TabsTrigger>
         </TabsList>
-        <div className="flex-1 space-y-4">
+        <div className="min-w-0 flex-1 space-y-4">
           <TabsContent value="daily" className="mt-0">
             <Card className="h-full">
               <CardHeader className="space-y-4">
@@ -1119,7 +1119,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                 <div className="flex flex-wrap gap-2">{statusBadgeContent}</div>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm font-medium text-muted-foreground">

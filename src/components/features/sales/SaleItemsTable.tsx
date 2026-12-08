@@ -24,20 +24,20 @@ export function SaleItemsTable({ items = [] }: SaleItemsTableProps) {
 
   return (
     <div className="mt-8">
-      <div className="font-semibold text-lg mb-2 text-gray-700">Items</div>
+      <div className="font-semibold text-lg mb-2 text-gray-700 dark:text-gray-300">Items</div>
       <div className="overflow-x-auto rounded-lg border">
         <table className="min-w-full text-sm">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 dark:bg-background">
             <tr>
-              <th className="px-4 py-2 text-left font-semibold text-gray-600">Producto</th>
-              <th className="px-4 py-2 text-center font-semibold text-gray-600">Cantidad</th>
-              <th className="px-4 py-2 text-right font-semibold text-gray-600">Precio Unitario</th>
-              <th className="px-4 py-2 text-right font-semibold text-gray-600">Total</th>
+              <th className="px-4 py-2 text-left font-semibold text-gray-600 dark:text-gray-400">Producto</th>
+              <th className="px-4 py-2 text-center font-semibold text-gray-600 dark:text-gray-400">Cantidad</th>
+              <th className="px-4 py-2 text-right font-semibold text-gray-600 dark:text-gray-400">Precio Unitario</th>
+              <th className="px-4 py-2 text-right font-semibold text-gray-600 dark:text-gray-400">Total</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id} className="border-t hover:bg-orange-50">
+              <tr key={item.id} className="border-t hover:bg-orange-50 dark:hover:bg-orange-500/10">
                 <td className="px-4 py-2">{item.product?.name || '-'}</td>
                 <td className="px-4 py-2 text-center">{item.quantity}</td>
                 <td className="px-4 py-2 text-right">{formatCurrency(item.unitPrice)}</td>

@@ -9,9 +9,27 @@ import type { LoginRequest, LoginResponse } from '@/lib/types'
 import type { AuthUser } from '@/lib/types'
 import { cookies } from 'next/headers'
 import { AuthController } from '../controllers/auth.controller'
+import { getInactivityConfig } from '../services/inactivity.service'
+import {
+  SESSION_COOKIE_MAX_AGE_S,
+  SESSION_DURATION_MS,
+  SESSION_REFRESH_AFTER_MS
+} from '../constants/session'
 
 const SESSION_COOKIE_NAME = 'sessionId'
-const COOKIE_MAX_AGE = 60 * 60 // 1 hour
+const COOKIE_MAX_AGE = SESSION_COOKIE_MAX_AGE_S
+
+async function setSessionCookie(sessionId: string) {
+  const cookieStore = await cookies()
+  cookieStore.set(SESSION_COOKIE_NAME, sessionId, {
+    httpOnly: true,
+    // Only mark Secure when actually served over HTTPS (plain-HTTP LAN/dev would drop it)
+    secure: process.env.COOKIE_SECURE === 'true',
+    sameSite: 'lax',
+    maxAge: COOKIE_MAX_AGE,
+    path: '/'
+  })
+}
 
 /**
  * Server action for user login
@@ -34,14 +52,7 @@ export async function loginAction(email: string, password: string): Promise<Logi
     }
 
     // Set session cookie
-    const cookieStore = await cookies()
-    cookieStore.set(SESSION_COOKIE_NAME, loginResult.session.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: COOKIE_MAX_AGE,
-      path: '/'
-    })
+    await setSessionCookie(loginResult.session.id)
 
     return {
       success: true,
@@ -123,6 +134,26 @@ export async function validateSessionAction(sessionId: string): Promise<{ succes
       return { success: false, error: 'User not found' }
     }
 
+    // Inactivity timeout (configurable in Admin > Configuraciones)
+    const inactivity = await getInactivityConfig()
+    if (inactivity.enabled) {
+      const lastActivity = (session as any).lastActivityAt ?? (session as any).createdAt
+      if (lastActivity && Date.now() - new Date(lastActivity).getTime() > inactivity.timeoutMinutes * 60_000) {
+        return { success: false, error: 'Sesión cerrada por inactividad' }
+      }
+    }
+
+    // Sliding session: renew server-side expiry and the cookie once refreshBefore has passed
+    const now = Date.now()
+    if (!session.refreshBefore || new Date(session.refreshBefore).getTime() <= now) {
+      await sessionController.extendSession(
+        sessionId,
+        new Date(now + SESSION_DURATION_MS),
+        new Date(now + SESSION_REFRESH_AFTER_MS)
+      )
+      await setSessionCookie(sessionId)
+    }
+
     // Map user to AuthUser type
     const user = userResult.data as any
     const authUser = {
@@ -148,9 +179,8 @@ export async function extendSessionAction(sessionId: string): Promise<{ success:
       return { success: false, error: 'Session ID is required' }
     }
 
-    const SESSION_DURATION = 60 * 60 * 1000 // 1 hour in milliseconds
-    const newExpiresAt = new Date(Date.now() + SESSION_DURATION)
-    const refreshBefore = new Date(Date.now() + (SESSION_DURATION * 0.8)) // Refresh at 80% of session time
+    const newExpiresAt = new Date(Date.now() + SESSION_DURATION_MS)
+    const refreshBefore = new Date(Date.now() + SESSION_REFRESH_AFTER_MS)
 
     const sessionController = new SessionController()
     await sessionController.extendSession(sessionId, newExpiresAt, refreshBefore)

@@ -6,9 +6,10 @@ import { getUserBySessionIdFetch } from './session-fetch'
 import { extendSessionAction } from '@/lib/actions/auth'
 import { prisma } from '../prisma'
 import bcrypt from 'bcryptjs'
+import { SESSION_DURATION_MS, SESSION_REFRESH_AFTER_MS } from '../constants/session'
 
 // Constants for security
-const SESSION_DURATION = 60 * 60 * 1000 // 1 hour in milliseconds
+const SESSION_DURATION = SESSION_DURATION_MS
 const MAX_LOGIN_ATTEMPTS = 5
 const LOCK_TIME = 2 * 60 * 60 * 1000 // 2 hours in milliseconds
 const sessionController = new SessionController()
@@ -52,6 +53,7 @@ export async function createSession(
       userId,
       expiresAt,
       refreshBefore,
+      lastActivityAt: now,
       userAgent,
       ipAddress,
       deletedAt: null, // Asegura que la sesión se cree con deletedAt en null
@@ -240,11 +242,11 @@ export async function loginUser(
 }
 
 /**
- * Calculate refresh before date (80% of session duration)
+ * Calculate refresh before date (session is renewed once this passes)
  */
 export function calculateRefreshBeforeDate(): Date {
   const now = new Date()
-  return new Date(now.getTime() + (SESSION_DURATION * 0.8))
+  return new Date(now.getTime() + SESSION_REFRESH_AFTER_MS)
 }
 
 /**

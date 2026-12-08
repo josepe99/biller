@@ -16,8 +16,8 @@ export function RolesHeader({
   onCreateClick,
 }: RolesHeaderProps) {
   return (
-    <CardHeader className="flex flex-row items-center justify-between">
-      <div className="flex items-center gap-2">
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={onBack}>
           <ChevronLeft className="h-5 w-5 mr-1" />
           Volver al panel

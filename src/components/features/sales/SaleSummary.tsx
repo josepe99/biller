@@ -20,15 +20,15 @@ export function SaleSummary({ subtotal, tax, total, status }: SaleSummaryProps) 
   const getStatusColor = (status?: string) => {
     switch (status) {
       case 'COMPLETED':
-        return 'text-green-600 font-semibold';
+        return 'text-green-600 dark:text-green-400 font-semibold';
       case 'CANCELLED':
-        return 'text-red-600 font-semibold';
+        return 'text-red-600 dark:text-red-400 font-semibold';
       case 'REFUNDED':
-        return 'text-orange-600 font-semibold';
+        return 'text-orange-600 dark:text-orange-400 font-semibold';
       case 'PENDING':
-        return 'text-yellow-600 font-semibold';
+        return 'text-yellow-600 dark:text-yellow-400 font-semibold';
       default:
-        return 'text-gray-600 font-semibold';
+        return 'text-gray-600 dark:text-gray-400 font-semibold';
     }
   };
 

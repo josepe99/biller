@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ScanButton } from '@/components/ui/barcode-scanner'
 import { Plus } from 'lucide-react'
 
 interface ProductFiltersProps {
@@ -28,13 +29,16 @@ export function ProductFilters({
   canCreate
 }: ProductFiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-4 mb-4">
-      <Input
-        placeholder="Buscar producto..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        className="flex-grow max-w-xs"
-      />
+    <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
+      <div className="flex w-full sm:w-auto sm:flex-grow sm:max-w-sm items-center gap-2">
+        <Input
+          placeholder="Buscar producto o escanear código..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="flex-grow"
+        />
+        <ScanButton onScan={setSearchTerm} />
+      </div>
       <select
         value={filterCategory}
         onChange={(e) => setFilterCategory(e.target.value)}
@@ -57,7 +61,7 @@ export function ProductFilters({
         <option value="Suficiente">Stock Suficiente (&gt; 5)</option>
       </select>
       <Button
-        className="bg-orange-500 hover:bg-orange-600 ml-auto"
+        className="bg-orange-500 hover:bg-orange-600 w-full sm:w-auto sm:ml-auto"
         onClick={onAddProduct}
         disabled={!canCreate}
       >

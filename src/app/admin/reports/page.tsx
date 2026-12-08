@@ -12,24 +12,24 @@ const reportItems = [
     description: "Reporte de los productos con mayor volumen de ventas",
     href: "/admin/reports/best-sellers",
     icon: BarChart3,
-    color: "text-blue-600",
+    color: "text-blue-600 dark:text-blue-400",
   },
   {
     title: "Cajeros con más ventas",
     description: "Ranking de cajeros por volumen de ventas",
     href: "/admin/reports/top-cashiers",
     icon: Users,
-    color: "text-green-600",
+    color: "text-green-600 dark:text-green-400",
   },
 ];
 
 export default function ReportsPage() {
   return (
     <DashboardLayout>
-      <div className="container mx-auto p-6">
+      <div className="container mx-auto p-3 sm:p-6">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Reportes</h1>
-          <p className="text-gray-600 mt-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">Reportes</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">
             Accede a los diferentes reportes del sistema
           </p>
         </div>

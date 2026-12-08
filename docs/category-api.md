@@ -3,11 +3,16 @@
 ## Overview
 The Category API provides full CRUD operations for managing product categories with soft delete functionality.
 
-## Files Created
-- `lib/datasources/category.datasource.ts` - Data access layer
-- `lib/controllers/category.controller.ts` - Business logic layer
-- `app/api/categories/route.ts` - GET all categories, POST new category
-- `app/api/categories/[id]/route.ts` - GET, PUT, DELETE, PATCH operations for individual categories
+> **Note:** the current application exposes category operations through server
+> actions (`src/lib/actions/categoryActions.ts`). The HTTP routes described below
+> document the intended REST contract; they are **not** present in this
+> repository yet.
+
+## Files
+- `src/lib/datasources/category.datasource.ts` - Data access layer
+- `src/lib/controllers/category.controller.ts` - Business logic layer
+- `src/lib/actions/categoryActions.ts` - Server actions used by the UI
+- `src/app/api/categories/*` - HTTP routes (planned, not implemented)
 
 ## API Endpoints
 

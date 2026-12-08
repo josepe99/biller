@@ -119,19 +119,19 @@ Routes are protected by Next.js middleware:
 ## File Structure
 
 ```
-lib/
+src/lib/
 ├── actions/
 │   └── auth.ts              # Server actions for login/logout
 ├── utils/
 │   ├── storage.ts           # localStorage utilities
 │   ├── auth-edge.ts         # Edge-compatible auth functions
 │   └── session-edge.ts      # Edge-compatible session functions
-components/
+src/components/
 ├── auth/
 │   ├── login-form.tsx       # Login form component
 │   ├── logout-button.tsx    # Logout button component
 │   └── auth-provider.tsx    # Auth context provider
-hooks/
+src/hooks/
 └── use-auth.ts              # Authentication hook
 ```
 

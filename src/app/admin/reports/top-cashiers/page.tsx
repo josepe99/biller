@@ -185,9 +185,9 @@ export default function TopCashiersReportPage() {
       case 1:
         return <Trophy className="h-5 w-5 text-yellow-500" />;
       case 2:
-        return <Trophy className="h-5 w-5 text-gray-400" />;
+        return <Trophy className="h-5 w-5 text-gray-400 dark:text-gray-500" />;
       case 3:
-        return <Trophy className="h-5 w-5 text-amber-600" />;
+        return <Trophy className="h-5 w-5 text-amber-600 dark:text-amber-400" />;
       default:
         return <TrendingUp className="h-4 w-4 text-blue-500" />;
     }
@@ -195,10 +195,10 @@ export default function TopCashiersReportPage() {
 
   return (
     <DashboardLayout>
-      <div className="container mx-auto p-6">
+      <div className="container mx-auto p-3 sm:p-6">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <Link href="/admin/reports">
               <Button variant="outline" size="sm">
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -206,11 +206,11 @@ export default function TopCashiersReportPage() {
               </Button>
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 flex items-center">
-                <Users className="h-8 w-8 mr-3 text-green-600" />
+              <h1 className="text-xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center">
+                <Users className="h-8 w-8 mr-3 text-green-600 dark:text-green-400" />
                 Cajeros con más ventas
               </h1>
-              <p className="text-gray-600 mt-1">
+              <p className="text-gray-600 dark:text-gray-400 mt-1">
                 Ranking de cajeros por volumen de ventas
               </p>
             </div>
@@ -334,7 +334,7 @@ export default function TopCashiersReportPage() {
                 <span className="ml-2">Cargando datos...</span>
               </div>
             ) : data.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                 No se encontraron datos para los filtros seleccionados
               </div>
             ) : (

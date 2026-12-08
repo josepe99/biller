@@ -127,7 +127,7 @@ export function SettingsFormDialog({
           </DialogTitle>
         </DialogHeader>
         
-        <div className="flex-1 space-y-4 overflow-hidden">
+        <div className="flex-1 space-y-4 overflow-y-auto">
           <div>
             <Label htmlFor="name">Nombre</Label>
             <Input

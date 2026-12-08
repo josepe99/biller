@@ -88,7 +88,7 @@ export default function CloseCashRegisterModal({ open, onOpenChange, onSubmit, l
                 const display = formatNumberWithDots(raw);
                 return (
                   <div key={m.key}>
-                    <label className="block text-xs text-gray-600 mb-1">{m.label}</label>
+                    <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{m.label}</label>
                     <Input
                       type="text"
                       inputMode="numeric"
@@ -121,7 +121,7 @@ export default function CloseCashRegisterModal({ open, onOpenChange, onSubmit, l
               disabled={loading}
             />
           </div>
-          {error && <div className="text-red-600 text-sm">{error}</div>}
+          {error && <div className="text-red-600 dark:text-red-400 text-sm">{error}</div>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Cancelar</Button>

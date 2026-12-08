@@ -1,5 +1,5 @@
 // Script de prueba para validar el formateo de números paraguayos
-import { formatParaguayanCurrency, parseParaguayanCurrency, formatNumberWithDots } from '../lib/utils'
+import { formatParaguayanCurrency, parseParaguayanCurrency, formatNumberWithDots } from '../src/lib/utils'
 
 console.log('=== Pruebas de formateo paraguayo ===')
 

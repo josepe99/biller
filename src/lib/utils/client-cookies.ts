@@ -1,14 +1,13 @@
 'use client'
 
+import { SESSION_COOKIE_MAX_AGE_S } from '@/lib/constants/session'
+
 /**
  * Utility to set session cookie from client side
  * This ensures synchronization between localStorage and cookies
  */
 export function setSessionCookie(sessionId: string) {
-  // Set cookie that expires in 1 hour
-  const expires = new Date()
-  expires.setTime(expires.getTime() + (60 * 60 * 1000)) // 1 hour
-  document.cookie = `sessionId=${sessionId}; expires=${expires.toUTCString()}; path=/; SameSite=Lax`
+  document.cookie = `sessionId=${sessionId}; max-age=${SESSION_COOKIE_MAX_AGE_S}; path=/; SameSite=Lax`
 }
 
 /**

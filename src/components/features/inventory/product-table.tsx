@@ -28,7 +28,7 @@ export function ProductTable({
   canDelete
 }: ProductTableProps) {
   return (
-    <div className="flex-grow overflow-auto border rounded-lg h-[calc(100vh-280px)]">
+    <div className="flex-grow overflow-auto border rounded-lg h-[calc(100dvh-280px)] min-h-[320px]">
       <Table className="min-w-full table-auto">
         <TableHeader>
           <TableRow>

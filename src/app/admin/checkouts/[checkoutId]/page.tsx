@@ -28,9 +28,9 @@ export default async function CheckoutDetailPage({ params }: Props) {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto p-6">
+      <div className="mx-auto p-3 sm:p-6">
         <div className="flex items-center gap-3 mb-4">
-          <Link href="/admin" className="inline-flex items-center p-1 rounded hover:bg-slate-100">
+          <Link href="/admin" className="inline-flex items-center p-1 rounded hover:bg-slate-100 dark:hover:bg-muted">
             <ChevronLeft />
           </Link>
           <h1 className="text-2xl font-bold">Detalle de Caja: {checkout?.name || checkoutId}</h1>
@@ -44,7 +44,7 @@ export default async function CheckoutDetailPage({ params }: Props) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div className="bg-white rounded shadow p-4">
+          <div className="bg-white dark:bg-card rounded shadow p-4">
             <h2 className="font-semibold mb-2">Metadatos</h2>
             <dl className="text-sm">
               <div className="flex justify-between py-1"><dt>Creado</dt><dd>{checkout?.createdAt ? format(new Date(checkout.createdAt), 'dd/MM/yyyy HH:mm') : '-'}</dd></div>
@@ -53,14 +53,14 @@ export default async function CheckoutDetailPage({ params }: Props) {
             </dl>
           </div>
 
-          <div className="bg-white rounded shadow p-4">
+          <div className="bg-white dark:bg-card rounded shadow p-4">
             <h2 className="font-semibold mb-2">Resumen total</h2>
             <div className="text-lg font-bold">{grandTotal.toLocaleString('es-PY', { style: 'currency', currency: 'PYG', maximumFractionDigits: 0 })}</div>
             <div className="mt-3 text-sm text-muted-foreground">Suma de todas las transacciones registradas para esta caja.</div>
           </div>
         </div>
 
-        <div className="bg-white rounded shadow p-4">
+        <div className="bg-white dark:bg-card rounded shadow p-4 overflow-x-auto">
           <h2 className="font-semibold mb-2">Totales por método de pago</h2>
           <table className="w-full text-sm">
             <thead>

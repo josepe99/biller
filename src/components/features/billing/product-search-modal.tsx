@@ -18,6 +18,7 @@ import {
 import { getProductsAction, searchProductsAction } from '@/lib/actions/productActions'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { useState, useEffect, useRef } from 'react'
+import { ScanButton } from '@/components/ui/barcode-scanner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -103,12 +104,15 @@ export default function ProductSearchModal({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-4">
-          <Input
-            placeholder="Buscar por nombre o código..."
-            value={modalSearchTerm}
-            onChange={(e) => setModalSearchTerm(e.target.value)}
-            className="w-full"
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Buscar por nombre o código..."
+              value={modalSearchTerm}
+              onChange={(e) => setModalSearchTerm(e.target.value)}
+              className="w-full"
+            />
+            <ScanButton onScan={setModalSearchTerm} />
+          </div>
           <div className="max-h-[300px] overflow-y-auto border rounded-md">
             {filteredModalProducts.length === 0 && modalSearchTerm.length > 0 ? (
               <p className="text-center text-muted-foreground py-4">No se encontraron productos.</p>
@@ -120,7 +124,7 @@ export default function ProductSearchModal({
                   {filteredModalProducts.map((product) => (
                     <TableRow 
                       key={product.id} 
-                      className="cursor-pointer hover:bg-gray-50" 
+                      className="cursor-pointer hover:bg-gray-50 dark:hover:bg-muted" 
                       onClick={() => handleProductSelection(product)}
                     >
                       <TableCell className="font-medium">{product.name}</TableCell>

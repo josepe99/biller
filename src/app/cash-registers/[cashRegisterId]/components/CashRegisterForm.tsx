@@ -91,11 +91,11 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
   };
 
   return (
-    <div className="bg-white shadow-lg rounded-xl p-8">
+    <div className="bg-white dark:bg-card shadow-lg rounded-xl p-4 sm:p-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <Link href="/cash-registers">
-            <Button variant="outline" size="icon" className="border-orange-200 text-orange-600 hover:bg-orange-50">
+            <Button variant="outline" size="icon" className="border-orange-200 dark:border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-500/10">
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
@@ -124,10 +124,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         {/* ID, Checkout Name and Status - responsive row */}
         <div className="md:col-span-2 flex flex-col md:flex-row gap-6">
           <div className="flex-1">
-            <label htmlFor="id" className="block text-sm font-semibold text-gray-600 mb-1">ID</label>
+            <label htmlFor="id" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">ID</label>
             <input
               id="id"
-              className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+              className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
               name="id"
               value={form.id}
               disabled={!editableFields.id}
@@ -136,10 +136,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
             />
           </div>
           <div className="flex-1">
-            <label htmlFor="checkoutName" className="block text-sm font-semibold text-gray-600 mb-1">Caja / Checkout</label>
+            <label htmlFor="checkoutName" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Caja / Checkout</label>
             <input
               id="checkoutName"
-              className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+              className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
               name="checkoutName"
               value={form.checkoutName}
               disabled={true}
@@ -148,10 +148,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
             />
           </div>
           <div className="flex-1">
-            <label htmlFor="status" className="block text-sm font-semibold text-gray-600 mb-1">Estado</label>
+            <label htmlFor="status" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Estado</label>
             <input
               id="status"
-              className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+              className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
               name="status"
               value={form.status}
               disabled={!editableFields.status}
@@ -162,10 +162,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Abierto por (left) and Fecha de apertura (right) */}
         <div>
-          <label htmlFor="openedBy" className="block text-sm font-semibold text-gray-600 mb-1">Abierto por</label>
+          <label htmlFor="openedBy" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Abierto por</label>
           <input
             id="openedBy"
-            className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+            className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
             name="openedBy"
             value={form.openedBy}
             disabled={!editableFields.openedBy}
@@ -174,10 +174,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
           />
         </div>
         <div>
-          <label htmlFor="openedAt" className="block text-sm font-semibold text-gray-600 mb-1">Fecha de apertura</label>
+          <label htmlFor="openedAt" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Fecha de apertura</label>
           <input
             id="openedAt"
-            className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+            className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
             name="openedAt"
             value={form.openedAt}
             disabled={!editableFields.openedAt}
@@ -188,10 +188,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
 
         {/* Cerrada por (left) and Fecha de cierre (right) */}
         <div>
-          <label htmlFor="closedBy" className="block text-sm font-semibold text-gray-600 mb-1">Cerrada por</label>
+          <label htmlFor="closedBy" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Cerrada por</label>
           <input
             id="closedBy"
-            className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+            className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
             name="closedByName"
             value={form.closedByName}
             disabled={true}
@@ -200,10 +200,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
           />
         </div>
         <div>
-          <label htmlFor="closedAt" className="block text-sm font-semibold text-gray-600 mb-1">Fecha de cierre</label>
+          <label htmlFor="closedAt" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Fecha de cierre</label>
           <input
             id="closedAt"
-            className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+            className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
             name="closedAt"
             value={form.closedAt}
             disabled={true}
@@ -212,11 +212,11 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Initial Cash */}
         <div>
-          <label htmlFor="initialCash" className="block text-sm font-semibold text-gray-600 mb-1">Efectivo inicial</label>
+          <label htmlFor="initialCash" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Efectivo inicial</label>
           <input
             id="initialCash"
             type="number"
-            className={`w-full border rounded-lg px-3 py-2 ${editableFields.initialCash ? "bg-white" : "bg-gray-100"}`}
+            className={`w-full border rounded-lg px-3 py-2 ${editableFields.initialCash ? "bg-white" : "bg-gray-100 dark:bg-muted"}`}
             name="initialCash"
             value={form.initialCash}
             disabled={!editableFields.initialCash}
@@ -226,11 +226,11 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Expected Money (cash slot) */}
         <div>
-          <label htmlFor="expectedMoneyCash" className="block text-sm font-semibold text-gray-600 mb-1">Efectivo esperado</label>
+          <label htmlFor="expectedMoneyCash" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Efectivo esperado</label>
           <input
             id="expectedMoneyCash"
             type="number"
-            className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+            className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
             name="expectedMoneyCash"
             value={form.expectedMoneyCash}
             disabled={!editableFields.expectedMoney}
@@ -240,11 +240,11 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Actual Money at Close (Expected - Missing) */}
         <div>
-          <label htmlFor="actualMoneyCash" className="block text-sm font-semibold text-gray-600 mb-1">Efectivo real al cierre</label>
+          <label htmlFor="actualMoneyCash" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Efectivo real al cierre</label>
           <input
             id="actualMoneyCash"
             type="number"
-            className="w-full border rounded-lg px-3 py-2 bg-green-50 border-green-200"
+            className="w-full border rounded-lg px-3 py-2 bg-green-50 dark:bg-green-500/10 border-green-200 dark:border-green-500/40"
             name="actualMoneyCash"
             value={(() => {
               const expected = Number(form.expectedMoneyCash) || 0;
@@ -259,11 +259,11 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         {/* Missing Money (cash slot) - only show if there's a missing amount > 0 */}
         {(form.missingMoneyCash && Number(form.missingMoneyCash) > 0) && (
           <div>
-            <label htmlFor="missingMoneyCash" className="block text-sm font-semibold text-gray-600 mb-1">Diferencia de efectivo</label>
+            <label htmlFor="missingMoneyCash" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Diferencia de efectivo</label>
             <input
               id="missingMoneyCash"
               type="number"
-              className="w-full border rounded-lg px-3 py-2 bg-gray-100"
+              className="w-full border rounded-lg px-3 py-2 bg-gray-100 dark:bg-muted"
               name="missingMoneyCash"
               value={form.missingMoneyCash}
               disabled={!editableFields.missingMoney}
@@ -274,10 +274,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         )}
         {/* Opening Notes */}
         <div className="md:col-span-2">
-          <label htmlFor="openingNotes" className="block text-sm font-semibold text-gray-600 mb-1">Notas de apertura</label>
+          <label htmlFor="openingNotes" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Notas de apertura</label>
           <textarea
             id="openingNotes"
-            className={`w-full border rounded-lg px-3 py-2 ${editableFields.openingNotes ? "bg-white" : "bg-gray-100"}`}
+            className={`w-full border rounded-lg px-3 py-2 ${editableFields.openingNotes ? "bg-white" : "bg-gray-100 dark:bg-muted"}`}
             name="openingNotes"
             value={form.openingNotes}
             disabled={!editableFields.openingNotes}
@@ -287,10 +287,10 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Closing Notes */}
         <div className="md:col-span-2">
-          <label htmlFor="closingNotes" className="block text-sm font-semibold text-gray-600 mb-1">Notas de cierre</label>
+          <label htmlFor="closingNotes" className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-1">Notas de cierre</label>
           <textarea
             id="closingNotes"
-            className={`w-full border rounded-lg px-3 py-2 ${editableFields.closingNotes ? "bg-white" : "bg-gray-100"}`}
+            className={`w-full border rounded-lg px-3 py-2 ${editableFields.closingNotes ? "bg-white" : "bg-gray-100 dark:bg-muted"}`}
             name="closingNotes"
             value={form.closingNotes}
             disabled={!editableFields.closingNotes}
@@ -300,12 +300,12 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         </div>
         {/* Expected money breakdown (read-only list) */}
         <div className="md:col-span-2">
-          <label className="block text-sm font-semibold text-gray-600 mb-2">Desglose esperado por método de pago</label>
+          <label className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-2">Desglose esperado por método de pago</label>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {(cashRegister.expectedMoneyList || []).map((item) => (
               <div key={item.method} className="flex items-center gap-3">
-                <div className="w-1/2 text-sm text-gray-700 capitalize">{item.method}</div>
-                <div className="w-1/2 text-sm text-gray-900">{item.amount ?? 0}</div>
+                <div className="w-1/2 text-sm text-gray-700 dark:text-gray-300 capitalize">{item.method}</div>
+                <div className="w-1/2 text-sm text-gray-900 dark:text-gray-100">{item.amount ?? 0}</div>
               </div>
             ))}
           </div>
@@ -313,14 +313,14 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         {/* Missing money breakdown (read-only list) - only show if there are missing amounts > 0 */}
         {(cashRegister.missingMoneyList || []).filter(item => (item.amount ?? 0) > 0).length > 0 && (
           <div className="md:col-span-2">
-            <label className="block text-sm font-semibold text-gray-600 mb-2">Faltantes por método</label>
+            <label className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-2">Faltantes por método</label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {(cashRegister.missingMoneyList || [])
                 .filter(item => (item.amount ?? 0) > 0)
                 .map((item) => (
                   <div key={item.method} className="flex items-center gap-3">
-                    <div className="w-1/2 text-sm text-gray-700 capitalize">{item.method}</div>
-                    <div className="w-1/2 text-sm text-gray-900">{item.amount ?? 0}</div>
+                    <div className="w-1/2 text-sm text-gray-700 dark:text-gray-300 capitalize">{item.method}</div>
+                    <div className="w-1/2 text-sm text-gray-900 dark:text-gray-100">{item.amount ?? 0}</div>
                   </div>
                 ))}
             </div>
@@ -328,7 +328,7 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         )}
         {/* Actual money at close breakdown (Expected - Missing) */}
         <div className="md:col-span-2">
-          <label className="block text-sm font-semibold text-gray-600 mb-2">Dinero real al cierre por método</label>
+          <label className="block text-sm font-semibold text-gray-600 dark:text-gray-400 mb-2">Dinero real al cierre por método</label>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {(cashRegister.expectedMoneyList || []).map((expectedItem) => {
               const missingItem = (cashRegister.missingMoneyList || []).find(missing => missing.method === expectedItem.method);
@@ -337,9 +337,9 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
               const actualAmount = expectedAmount - missingAmount;
 
               return (
-                <div key={expectedItem.method} className="flex items-center gap-3 bg-green-50 px-2 py-1 rounded">
-                  <div className="w-1/2 text-sm text-gray-700 capitalize font-medium">{expectedItem.method}</div>
-                  <div className="w-1/2 text-sm text-green-800 font-semibold">{actualAmount}</div>
+                <div key={expectedItem.method} className="flex items-center gap-3 bg-green-50 dark:bg-green-500/10 px-2 py-1 rounded">
+                  <div className="w-1/2 text-sm text-gray-700 dark:text-gray-300 capitalize font-medium">{expectedItem.method}</div>
+                  <div className="w-1/2 text-sm text-green-800 dark:text-green-300 font-semibold">{actualAmount}</div>
                 </div>
               );
             })}
@@ -350,7 +350,7 @@ export default function CashRegisterForm({ cashRegister, editableFields }: CashR
         <div className="md:col-span-2 flex gap-4 justify-end mt-6">
           <button
             type="button"
-            className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold"
+            className="px-4 py-2 rounded bg-gray-200 dark:bg-muted hover:bg-gray-300 dark:hover:bg-muted text-gray-700 dark:text-gray-300 font-semibold"
             onClick={handleCancel}
           >
             Cancelar

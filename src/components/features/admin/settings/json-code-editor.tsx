@@ -158,7 +158,7 @@ export function JsonCodeEditor({
 
       {/* Footer with helpful tips */}
       <div className="px-3 py-2 bg-muted/20 border-t text-xs text-muted-foreground">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <span>Tip: Usa Tab para indentar, Ctrl+V para pegar y auto-formatear</span>
           <span>{value.split('\n').length} líneas</span>
         </div>

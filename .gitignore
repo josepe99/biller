@@ -127,5 +127,5 @@ jspm_packages/
 # Stores VSCode versions used for testing VSCode extensions
 .vscode-test
 
-/lib/generated/prisma
+/src/lib/generated/prisma
 .qodo

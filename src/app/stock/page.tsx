@@ -70,7 +70,7 @@ export default function StockPage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto p-6 space-y-4">
+      <div className="mx-auto p-3 sm:p-6 space-y-4">
         {error && canRead && (
           <div className="rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm">
             {error}

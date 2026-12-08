@@ -32,8 +32,8 @@ export default function CheckoutManagement() {
 
   return (
     <Card className="h-full flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div className="flex items-center gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/admin">
             <Button variant="ghost">
               <ChevronLeft className="h-5 w-5 mr-1" />

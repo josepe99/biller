@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 
 // Define public routes that don't require authentication
 const publicRoutes = [
-  '/welcome',
   '/login',
   '/register',
   '/unauthorized'
@@ -32,9 +31,13 @@ export async function middleware(request: NextRequest) {
   // Check if sessionId exists in cookies
   const sessionId = request.cookies.get('sessionId')?.value
 
-  // If no sessionId, redirect to welcome
+  // If no sessionId, redirect to login (remembering where the user wanted to go)
   if (!sessionId) {
-    return NextResponse.redirect(new URL('/welcome', request.url))
+    const loginUrl = new URL('/login', request.url)
+    if (pathname !== '/') {
+      loginUrl.searchParams.set('redirect', pathname)
+    }
+    return NextResponse.redirect(loginUrl)
   }
 
   // If sessionId exists, allow access

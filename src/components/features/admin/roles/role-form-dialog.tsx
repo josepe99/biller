@@ -134,7 +134,7 @@ export function RoleFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto flex flex-col">
         <DialogHeader>
           <DialogTitle>{editingRole ? "Editar Rol" : "Nuevo Rol"}</DialogTitle>
           <DialogDescription>
@@ -175,7 +175,7 @@ export function RoleFormDialog({
                 </div>
               ) : (
                 filteredPermissions.map((permission) => (
-                  <label key={permission.id} className="flex items-start gap-2 p-2 hover:bg-gray-50 rounded">
+                  <label key={permission.id} className="flex items-start gap-2 p-2 hover:bg-gray-50 dark:hover:bg-muted rounded">
                     <input
                       type="checkbox"
                       checked={selectedPermissions.includes(permission.id)}

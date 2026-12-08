@@ -6,7 +6,10 @@ export class CustomerDataSource extends BaseDatasource<'customer'> {
   }
 
   async findByRuc(ruc: string) {
-    return await this.model.findUnique({ where: { ruc, deletedAt: null } });
+    const exact = await this.model.findFirst({ where: { ruc, deletedAt: null } });
+    if (exact || ruc.includes('-')) return exact;
+    // RUC typed without check digit ("5534585"): match "5534585-9"
+    return await this.model.findFirst({ where: { ruc: { startsWith: `${ruc}-` }, deletedAt: null } });
   }
 
   async search(query: string) {

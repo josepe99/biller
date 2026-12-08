@@ -38,12 +38,12 @@ export function CustomersTable({
   onDelete,
 }: CustomersTableProps) {
   return (
-    <div className="bg-white rounded shadow p-4">
+    <div className="bg-white dark:bg-card rounded shadow p-4">
       {error && <div className="text-red-500 mb-2">{error}</div>}
       {loading ? (
         <div className="space-y-3">
           {[...Array(4)].map((_, index) => (
-            <div key={index} className="flex items-center gap-4">
+            <div key={index} className="flex flex-wrap items-center gap-4">
               <Skeleton className="h-6 w-24" />
               <Skeleton className="h-6 w-40" />
               <Skeleton className="h-6 w-48" />

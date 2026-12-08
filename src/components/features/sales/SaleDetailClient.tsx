@@ -111,7 +111,7 @@ export function SaleDetailClient({
       <div className="max-w-4xl mx-auto mt-8">
         <SaleDetailHeader />
 
-        <div className="bg-white rounded-lg shadow p-0 md:p-6 border">
+        <div className="bg-white dark:bg-card rounded-lg shadow p-0 md:p-6 border">
           <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
             <div className="flex-1 min-w-[220px]">
               <SaleInvoiceHeader

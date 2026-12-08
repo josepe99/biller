@@ -4,17 +4,20 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import Link from "next/link";
 
+// Read at request time: this page queries MongoDB and must not be prerendered.
+export const dynamic = "force-dynamic";
+
 export default async function CheckoutRegistersPage() {
   const activeCashRegisters = await getAllCashRegisters();
 
   return (
     <DashboardLayout>
-      <div className="mx-auto p-6">
-        <h1 className="text-2xl font-bold mb-6">
+      <div className="mx-auto p-3 sm:p-6">
+        <h1 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">
           Historial de Aperturas y Cierres de Cajas
         </h1>
-        <div className="bg-white rounded shadow p-4">
-          <table className="w-full text-sm">
+        <div className="bg-white dark:bg-card rounded shadow p-2 sm:p-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b">
                 <th className="py-2 text-left">Caja</th>
@@ -31,7 +34,7 @@ export default async function CheckoutRegistersPage() {
                 return (
                   <tr
                     key={reg.id}
-                    className="group border-b last:border-0 hover:bg-gray-50 cursor-pointer"
+                    className="group border-b last:border-0 hover:bg-gray-50 dark:hover:bg-muted cursor-pointer"
                   >
                     <td className="p-0">
                       <Link

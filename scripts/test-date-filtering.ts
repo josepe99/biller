@@ -1,4 +1,4 @@
-import { reportsDatasource } from '../lib/datasources/reports.datasource';
+import { reportsDatasource } from '../src/lib/datasources/reports.datasource';
 
 async function testDateFiltering() {
   console.log('Testing date filtering in reports...\n');
