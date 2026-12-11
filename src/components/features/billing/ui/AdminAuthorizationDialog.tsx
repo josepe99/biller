@@ -28,7 +28,6 @@ export function AdminAuthorizationDialog({ request, onConfirm, onCancel }: Admin
 
   if (!request) return null;
 
-  const removing = request.toQuantity === 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!password || submitting) return;
@@ -51,14 +50,7 @@ export function AdminAuthorizationDialog({ request, onConfirm, onCancel }: Admin
               Autorización de administrador
             </DialogTitle>
             <DialogDescription>
-              {removing ? (
-                <>Quitar <strong className="text-foreground">{request.name}</strong> de la venta.</>
-              ) : (
-                <>
-                  Bajar <strong className="text-foreground">{request.name}</strong> de {request.fromQuantity} a{' '}
-                  {request.toQuantity}.
-                </>
-              )}{' '}
+              Quitar <strong className="text-foreground">{request.name}</strong> de la venta.{' '}
               Ingresa la contraseña de un administrador. Quedará registrado quién lo autorizó.
             </DialogDescription>
           </DialogHeader>
@@ -88,7 +80,7 @@ export function AdminAuthorizationDialog({ request, onConfirm, onCancel }: Admin
             </Button>
             <Button type="submit" variant="destructive" disabled={!password || submitting}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {removing ? 'Quitar producto' : 'Confirmar'}
+              Quitar producto
             </Button>
           </DialogFooter>
         </form>

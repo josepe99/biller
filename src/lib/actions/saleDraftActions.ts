@@ -41,7 +41,7 @@ export async function addSaleDraftItemAction(productId: string, quantity = 1) {
   return run((c) => c.addItem(productId, quantity))
 }
 
-/** Lowering the quantity needs `adminPassword` (it removes units from the sale). */
+/** Changing the quantity is free; quantity 0 removes the product and needs `adminPassword`. */
 export async function setSaleDraftItemQuantityAction(productId: string, quantity: number, adminPassword?: string) {
   return run((c) => c.setQuantity(productId, quantity, adminPassword))
 }

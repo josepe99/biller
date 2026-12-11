@@ -125,18 +125,14 @@ export class SaleDraftController {
     if (!draft || !line) throw new CustomError('El producto no está en la venta.', 'ITEM_NOT_FOUND')
 
     if (quantity === line.quantity) return toView(draft)
-    if (quantity > line.quantity) {
+    // Raising or lowering (to at least 1) is free; only removing the product needs an admin
+    if (quantity > 0) {
       await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(line.product, quantity))
       return this.view(draft.id)
     }
 
     const admin = await authorizeWithAdminPassword(this.userId, adminPassword ?? '')
-    await saleDraftDatasource.replaceItem(
-      draft.id,
-      line,
-      { deletedById: admin.id, requestedById: this.userId },
-      quantity > 0 ? linePrices(line.product, quantity) : null
-    )
+    await saleDraftDatasource.replaceItem(draft.id, line, { deletedById: admin.id, requestedById: this.userId }, null)
     return this.view(draft.id)
   }
 

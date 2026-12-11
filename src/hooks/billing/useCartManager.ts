@@ -28,18 +28,24 @@ const toCart = (view: DraftView | null): CartItem[] =>
  * POS cart backed by the server-side DRAFT sale: every change is saved as it happens, so a reload
  * restores the cart. Changes apply optimistically; server calls run one at a time (in order), and
  * the server's answer replaces the local cart once nothing else is pending.
- * Lowering a quantity or removing a product needs an admin password (see `pendingRemoval`).
+ * Changing a quantity (up or down, at least 1) is free; removing a product needs an admin password
+ * (see `pendingRemoval`).
  */
 export function useCartManager({
   enabled,
+  initialDraft,
   onDraftLoaded,
 }: {
   /** Only with an open cash register (the draft belongs to it). */
   enabled: boolean
-  /** Called once with the restored draft (e.g. to restore the customer). */
+  /** Draft already loaded on the server: seeds the cart and skips the first client fetch. */
+  initialDraft?: DraftView | null
+  /** Called with a draft loaded on the client (e.g. a register opened later) to restore the customer. */
   onDraftLoaded?: (draft: DraftView) => void
 }) {
-  const [cart, setCart] = useState<CartItem[]>([])
+  const [cart, setCart] = useState<CartItem[]>(() => toCart(initialDraft ?? null))
+  // The server already loaded the draft for an open register: no need to fetch it again on mount
+  const skipFirstLoad = useRef(initialDraft !== undefined && enabled)
   const [lastAddedProductId, setLastAddedProductId] = useState<string | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
 
@@ -57,9 +63,13 @@ export function useCartManager({
     return null
   }, [])
 
-  // Restore the open draft after a reload
+  // Restore the open draft (when the server didn't, e.g. a cash register opened after the page loaded)
   useEffect(() => {
     if (!enabled) return
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false
+      return
+    }
     reload().then((draft) => { if (draft) onLoadedRef.current?.(draft) })
   }, [enabled, reload])
 
@@ -107,9 +117,9 @@ export function useCartManager({
   const handleQuantityChange = (id: string, newQuantity: number) => {
     const item = cart.find(i => i.id === id)
     if (!item || newQuantity === item.quantity) return
-    if (newQuantity < item.quantity) {
-      // Removing units from the sale: ask for an admin password first
-      setPendingRemoval({ productId: id, name: item.name, fromQuantity: item.quantity, toQuantity: Math.max(newQuantity, 0) })
+    if (newQuantity <= 0) {
+      // Removing the product from the sale: ask for an admin password first
+      setPendingRemoval({ productId: id, name: item.name, fromQuantity: item.quantity, toQuantity: 0 })
       return
     }
     setCart(prev => prev.map(i => (i.id === id ? { ...i, ...calculateItemDetails(i, newQuantity) } : i)))

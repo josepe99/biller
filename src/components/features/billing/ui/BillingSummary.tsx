@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { getSaleStatusLabel } from '@/lib/constants/status-labels';
 import { CustomerInfo, SelectedCustomer } from './CustomerInfo';
 import { PaymentMethodsDialog } from './PaymentMethodsDialog';
+import { ReprintInvoiceButton } from './ReprintInvoiceButton';
 
 interface BillingSummaryProps {
   displayData: any;
@@ -116,7 +117,10 @@ export function BillingSummary({
       {/* Total + action, always at the bottom of the panel (and sticky on small screens) */}
       <div className="sticky bottom-0 mt-auto space-y-2 border-t bg-card pt-3">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted-foreground">Total</span>
+          <span className="text-sm text-muted-foreground">
+            Total
+            {!isCurrent && <> · {getSaleStatusLabel(displayData.status)}</>}
+          </span>
           <span className="text-3xl font-bold tabular-nums text-orange-500">
             {formatParaguayanCurrency(displayData.total)}
           </span>
@@ -135,10 +139,8 @@ export function BillingSummary({
             cashRegisterOpen={hasOpenCashRegister}
           />
         ) : (
-          // Same size/position as "Cobrar"; shows the invoice status instead
-          <Button variant="outline" disabled className="h-16 w-full text-xl">
-            {getSaleStatusLabel(displayData.status)}
-          </Button>
+          // Same size/position as "Cobrar"
+          <ReprintInvoiceButton />
         )}
       </div>
     </div>

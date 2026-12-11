@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { findCustomerByRuc } from '@/lib/actions/customerActions'
 
-export function useCustomerManager() {
-  const [customerRuc, setCustomerRuc] = useState<string>('')
-  const [customerInfo, setCustomerInfo] = useState<any>(null)
+export function useCustomerManager(initial?: { ruc: string; info: any } | null) {
+  const [customerRuc, setCustomerRuc] = useState<string>(initial?.ruc ?? '')
+  const [customerInfo, setCustomerInfo] = useState<any>(initial?.info ?? null)
 
   const searchCustomerByRuc = async (ruc: string) => {
     try {

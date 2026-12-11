@@ -73,17 +73,36 @@
    * Global UI scale k. Tailwind sizes text, spacing and controls in rem, so the whole interface
    * grows by the same factor and keeps its layout (supermarket use: faster reading and bigger
    * touch targets). Percentages keep browser zoom / user font preferences working.
-   *   phones (< 640px):          k = 1.125 (16px -> 18px), so narrow screens keep their layout
-   *   tablets and desktop (>= 640px): k = 1.25  (16px -> 20px)
+   * The factor grows with the screen width so wide screens get big text without squeezing the
+   * two-column POS layout (sidebar + products + totals panel):
+   *   phones   (< 640px):        k = 1.1875 (19px)
+   *   tablets  (640–1023px):     k = 1.3125 (21px)  single-column layout
+   *   laptops  (1024–1365px):    k = 1.25   (20px)  two columns start here, keep room for the table
+   *   1366px+:                   k = 1.375  (22px)
+   *   1600px+:                   k = 1.5    (24px)
+   *   1920px+ (Full HD):         k = 1.75   (28px)
+   *   2560px+:                   k = 2      (32px)
    */
   html {
-    font-size: 112.5%;
+    font-size: 118.75%;
   }
-
   @media (min-width: 640px) {
-    html {
-      font-size: 125%;
-    }
+    html { font-size: 131.25%; }
+  }
+  @media (min-width: 1024px) {
+    html { font-size: 125%; }
+  }
+  @media (min-width: 1366px) {
+    html { font-size: 137.5%; }
+  }
+  @media (min-width: 1600px) {
+    html { font-size: 150%; }
+  }
+  @media (min-width: 1920px) {
+    html { font-size: 175%; }
+  }
+  @media (min-width: 2560px) {
+    html { font-size: 200%; }
   }
 
   * {

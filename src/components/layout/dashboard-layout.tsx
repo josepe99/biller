@@ -313,7 +313,7 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
           </header>
 
           {/* Module Content */}
-          <main className="relative min-h-0 flex-1 overflow-auto p-3 md:p-6">{children}</main>
+          <main className="relative min-h-0 flex-1 overflow-auto">{children}</main>
         </div>
       </div>
     </>
