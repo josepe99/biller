@@ -1,6 +1,7 @@
-import { prisma } from '@/lib/prisma'
+import type { Prisma } from '@prisma/client'
+import { connectionController } from '@/lib/controllers/connection.controller'
+import { DEFAULT_CONNECTION_NAME } from '@/lib/constants/connections'
 import {
-  POS_SETTING_NAME,
   normalizePosConfig,
   type PosChargeRequest,
   type PosChargeResult,
@@ -10,8 +11,9 @@ import { getPosAdapter } from './adapters'
 
 /** Full config INCLUDING secrets. Server-side only. */
 export async function getPosConfig(): Promise<PosConfig> {
-  const row = await prisma.settings.findUnique({ where: { name: POS_SETTING_NAME } })
-  return normalizePosConfig(row?.values)
+  // The POS terminal is the default POS connection (collection `Connection`), not .env
+  const row = await connectionController.getDefault('POS')
+  return normalizePosConfig(row?.config)
 }
 
 /**
@@ -25,14 +27,15 @@ export async function savePosConfig(values: Partial<PosConfig>): Promise<PosConf
     ...incoming,
     privateKey: incoming.privateKey ? incoming.privateKey : current.privateKey,
   }
-  await prisma.settings.upsert({
-    where: { name: POS_SETTING_NAME },
-    update: { values: next as any },
-    create: {
-      name: POS_SETTING_NAME,
-      description: 'Terminal POS (tarjeta de crédito/débito y QR)',
-      values: next as any,
-    },
+  const row = await connectionController.getDefault('POS')
+  await connectionController.upsert({
+    type: 'POS',
+    name: row?.name ?? DEFAULT_CONNECTION_NAME,
+    description: row?.description ?? 'Terminal POS (tarjeta de crédito/débito y QR)',
+    config: next as unknown as Prisma.InputJsonValue,
+    // The admin switch lives in config.enabled; the connection itself stays ACTIVE
+    status: row?.status ?? 'ACTIVE',
+    isDefault: row?.isDefault ?? true,
   })
   return next
 }

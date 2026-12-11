@@ -38,9 +38,32 @@ The home page and "Confirmar pago" show "la factura será enviada por correo" wh
 - [ ] When to send: on confirm, after printing, or in a background queue with retries.
 - [ ] Failure handling: retry, and a way for the cashier to see/resend.
 
+**Already built (steps 1-2, nothing is sent yet)**
+
+- Connections live in the database (`Connection` model, NOT .env): `type` (EMAIL / POS / PRINTER / OTHER), `name`, `config`,
+  `status` (ACTIVE / INACTIVE), `isDefault` (only one per type), `createdAt` / `updatedAt` / `deletedAt`.
+  The old settings rows `email_setting` / `pos_setting` are moved into it by the seed.
+  `sendWithEmailFallback(send)` (`src/lib/services/connections.service.ts`) tries the default EMAIL connection first and,
+  if it fails, the other ACTIVE ones. There is no admin screen for several connections yet (only the existing email / POS cards edit the default one).
+- `EmailTemplate` model (`name` unique, e.g. `INVOICE`; `html`, `text`, `to[]` default recipients, timestamps, soft delete).
+  Seeded with a default `INVOICE` template (`src/lib/constants/email-templates.ts`); edits are kept on re-seed.
+- `prepareInvoiceEmail(saleNumber)` (`src/lib/services/invoice-email.service.ts`, also `prepareInvoiceEmailAction`):
+  only when the customer has an email -> gets the template by name -> fills the `{{placeholders}}` and returns
+  `{ to, html, text }`. Otherwise it returns `ready: false` (`NO_CUSTOMER_EMAIL` / `TEMPLATE_NOT_FOUND` / `SALE_NOT_FOUND`).
+- Still missing: the actual SMTP send, calling it when a sale is confirmed, and a subject line (the model has no `subject` field yet).
+
+**Attach the legal (DNIT) invoice - not known how to do it yet**
+
+- [ ] Find out what the legal invoice is in our case: the **SIFEN electronic invoice (factura electronica / DE)** with its
+      **KuDE** (the printable PDF) and the signed **XML**, or the pre-printed invoice with **timbrado** that we only print.
+- [ ] If SIFEN: is it already issued by a provider / the DNIT e-kuatia API, or must this app generate and sign the XML (digital certificate, CDC code, QR)?
+- [ ] Where do we get the final document for a sale (provider API, stored file in MinIO, or generated locally) and how do we link it to the sale?
+- [ ] Attach the KuDE PDF (and optionally the XML) to the email in `prepareInvoiceEmail` (`attachments`, currently always empty).
+- [ ] Decide what to send when the legal document is not available yet (send without it, wait, or retry later).
+
 ## 3. Security hardening for stored credentials
 
-- [ ] Encrypt `email_setting` / `pos_setting` secrets at rest (e.g. AES-GCM with a key from an env var) instead of plain JSON in MongoDB.
+- [ ] Encrypt the secrets stored in `Connection.config` (EMAIL `password`, POS `privateKey`) at rest (e.g. AES-GCM with a key from an env var) instead of plain JSON in MongoDB.
 - [ ] Restrict who can read/edit credential rows (server actions currently only check that a session exists).
 
 ## 4. Other

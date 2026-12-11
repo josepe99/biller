@@ -1,10 +1,86 @@
 import { permissions } from '../src/lib/constants/permissions'
+import { DEFAULT_CONNECTION_NAME, normalizeEmailConfig } from '../src/lib/constants/connections'
+import { normalizePosConfig } from '../src/lib/constants/pos'
+import {
+  DEFAULT_INVOICE_HTML,
+  DEFAULT_INVOICE_TEXT,
+  INVOICE_TEMPLATE_NAME,
+} from '../src/lib/constants/email-templates'
 import { hashPassword } from '../src/lib/utils/auth'
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
 
+/**
+ * Connections (mailbox, POS terminal...) now live in the `Connection` collection instead of the
+ * generic Settings rows `email_setting` / `pos_setting`. Moves any old row once; safe to re-run.
+ */
+async function migrateLegacySettingsToConnections() {
+  // Connections created before `status` existed carried a boolean `enabled`: convert it first
+  // (raw command, because Prisma can't read a required enum that is missing from the document).
+  await prisma.$runCommandRaw({
+    update: 'Connection',
+    updates: [
+      { q: { status: { $exists: false }, enabled: false }, u: { $set: { status: 'INACTIVE' }, $unset: { enabled: '' } }, multi: true },
+      { q: { status: { $exists: false } }, u: { $set: { status: 'ACTIVE' }, $unset: { enabled: '' } }, multi: true },
+    ],
+  })
+
+  const legacy = [
+    {
+      settingName: 'email_setting',
+      type: 'EMAIL' as const,
+      description: 'Correo remitente para enviar facturas',
+      toConfig: (values: unknown) => normalizeEmailConfig(values),
+    },
+    {
+      settingName: 'pos_setting',
+      type: 'POS' as const,
+      description: 'Terminal POS (tarjeta de crédito/débito y QR)',
+      toConfig: (values: unknown) => normalizePosConfig(values),
+    },
+  ]
+  for (const item of legacy) {
+    const row = await prisma.settings.findUnique({ where: { name: item.settingName } })
+    if (!row) continue
+    const existing = await prisma.connection.findFirst({
+      where: { type: item.type, OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] },
+    })
+    if (!existing) {
+      await prisma.connection.create({
+        data: {
+          type: item.type,
+          name: DEFAULT_CONNECTION_NAME,
+          description: item.description,
+          config: item.toConfig(row.values) as any,
+          status: 'ACTIVE',
+          isDefault: true,
+          deletedAt: null,
+        },
+      })
+    }
+    await prisma.settings.delete({ where: { name: item.settingName } })
+    console.log(`Moved settings row ${item.settingName} -> Connection ${item.type}`)
+  }
+}
+
 async function main() {
+  await migrateLegacySettingsToConnections()
+
+  // Email templates (fetched by unique name). `update: {}` keeps edits made from the app.
+  await prisma.emailTemplate.upsert({
+    where: { name: INVOICE_TEMPLATE_NAME },
+    update: {},
+    create: {
+      name: INVOICE_TEMPLATE_NAME,
+      html: DEFAULT_INVOICE_HTML,
+      text: DEFAULT_INVOICE_TEXT,
+      to: [],
+      deletedAt: null,
+    },
+  })
+  console.log(`Email template ${INVOICE_TEMPLATE_NAME} ready`)
+
   console.log('🌱 Starting database seed...')
 
   // Step 1: Create all permissions

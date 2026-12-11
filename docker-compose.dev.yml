@@ -3,7 +3,8 @@
 # Data is seeded automatically on startup (base + dev seed, prices in Gs).
 # Regenerate sales history:  docker compose -f docker-compose.dev.yml exec app npm run db:seed:dev:reset
 #
-# Host ports: by default Docker picks a FREE random host port for every service, so several
+# Host ports: the app defaults to http://localhost:3000 (override with APP_PORT=3001 ...).
+# Mongo / MinIO get a FREE random host port by default, so several
 # projects with the same stack can run side by side without clashing. Containers still talk to
 # each other on their fixed internal ports (mongo:27017, minio:9000), so nothing else changes.
 # Find the assigned ports with:
@@ -61,7 +62,7 @@ services:
         condition: service_healthy
     ports:
       # All interfaces (phone/LAN access); empty host port = random free port.
-      - "0.0.0.0:${APP_PORT:-}:3000"
+      - "0.0.0.0:${APP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: mongodb://mongo:27017/pos-system?replicaSet=rs0&directConnection=true
       S3_ENDPOINT: http://minio:9000

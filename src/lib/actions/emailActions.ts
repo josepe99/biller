@@ -1,43 +1,45 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { prisma } from '@/lib/prisma'
+import { prepareInvoiceEmail } from '@/lib/services/invoice-email.service'
+import { getActiveEmailConfig, getEmailConnection, saveEmailConnection } from '@/lib/services/connections.service'
 
-/** Settings row holding the mailbox used to email invoices: { "email": "...", "password": "..." } */
-const EMAIL_SETTING_NAME = 'email_setting'
-
-async function readEmailSetting() {
-  const row = await prisma.settings.findUnique({ where: { name: EMAIL_SETTING_NAME } })
-  const values = (row?.values ?? {}) as Record<string, unknown>
-  const email = typeof values.email === 'string' ? values.email.trim() : ''
-  const password =
-    typeof values.password === 'string'
-      ? values.password
-      : typeof values.emailPassword === 'string'
-        ? values.emailPassword
-        : ''
-  return { email, password }
-}
+/* The sender mailbox is the default EMAIL connection (collection `Connection`), not .env. */
 
 /**
- * True when the database has both the sender email and its password.
+ * True when an enabled EMAIL connection with host, user and password exists in the database.
  * Only the boolean is returned: the credentials never reach the browser.
  */
 export async function isInvoiceEmailConfiguredAction(): Promise<boolean> {
   try {
-    const { email, password } = await readEmailSetting()
-    return email.length > 0 && password.length > 0
+    return (await getActiveEmailConfig()) !== null
   } catch (error) {
     console.error('Error checking email configuration:', error)
     return false
   }
 }
 
+/**
+ * Invoice email, steps 1-2 only (sending is not built yet): if the customer has an email, gets the
+ * INVOICE template and returns the html/text/recipients ready to send. Otherwise `ready: false`.
+ */
+export async function prepareInvoiceEmailAction(saleNumber: string) {
+  if (!(await cookies()).get('sessionId')?.value) {
+    return { ready: false as const, reason: 'UNAUTHORIZED' as const }
+  }
+  try {
+    return await prepareInvoiceEmail(saleNumber)
+  } catch (error) {
+    console.error('Error preparing invoice email:', error)
+    return { ready: false as const, reason: 'ERROR' as const }
+  }
+}
+
 /** Admin form data: the password is NEVER returned, only whether one is stored. */
 export async function getEmailSenderAction(): Promise<{ email: string; passwordSet: boolean }> {
   try {
-    const { email, password } = await readEmailSetting()
-    return { email, passwordSet: password.length > 0 }
+    const { config } = await getEmailConnection()
+    return { email: config.user, passwordSet: config.password.length > 0 }
   } catch {
     return { email: '', passwordSet: false }
   }
@@ -53,18 +55,8 @@ export async function saveEmailSenderAction(input: { email: string; password?: s
     return { success: false as const, error: 'El correo no es válido' }
   }
   try {
-    const current = await readEmailSetting()
-    const values = { email, password: input.password ? input.password : current.password }
-    await prisma.settings.upsert({
-      where: { name: EMAIL_SETTING_NAME },
-      update: { values },
-      create: {
-        name: EMAIL_SETTING_NAME,
-        description: 'Correo remitente para enviar facturas',
-        values,
-      },
-    })
-    return { success: true as const, email, passwordSet: values.password.length > 0 }
+    const saved = await saveEmailConnection({ email, password: input.password })
+    return { success: true as const, email: saved.user, passwordSet: saved.password.length > 0 }
   } catch (error) {
     console.error('Error saving email sender:', error)
     return { success: false as const, error: 'No se pudo guardar el correo' }

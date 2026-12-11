@@ -54,30 +54,29 @@ export function BillingHeader({
           className="h-8 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
           onClick={onPrevious}
           disabled={!canGoPrevious || navLoading}
-          title="Factura anterior"
+          title={canGoPrevious ? 'Factura anterior' : 'No hay facturas anteriores'}
         >
           <ArrowLeft className="h-4 w-4 sm:mr-1" />
           <span className="hidden sm:inline">Anterior</span>
         </Button>
-        {isViewing && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2 text-green-600 hover:text-green-700 dark:text-green-400"
-            onClick={onCurrent}
-            disabled={navLoading}
-            title="Volver a la venta actual"
-          >
-            Actual
-          </Button>
-        )}
+        {/* Always rendered so the three options never shift; disabled while already on the current sale */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-green-600 hover:text-green-700 dark:text-green-400"
+          onClick={onCurrent}
+          disabled={!isViewing || navLoading}
+          title={isViewing ? 'Volver a la venta actual' : 'Ya estás en la venta actual'}
+        >
+          Actual
+        </Button>
         <Button
           variant="ghost"
           size="sm"
           className="h-8 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
           onClick={onNext}
           disabled={!isViewing || !canGoNext || navLoading}
-          title="Factura siguiente"
+          title={isViewing && canGoNext ? 'Factura siguiente' : 'No hay facturas siguientes'}
         >
           <span className="hidden sm:inline">Siguiente</span>
           <ArrowRight className="h-4 w-4 sm:ml-1" />

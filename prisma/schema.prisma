@@ -441,3 +441,49 @@ model Settings {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+enum ConnectionType {
+  EMAIL // SMTP mailbox used to send emails (invoices...)
+  POS // card / QR payment terminal
+  PRINTER // receipt / invoice printer
+  OTHER
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// External connections (mailbox, payment terminal, printer...) stored in the database,
+/// NOT in .env. `config` holds the type-specific fields (host, user, password, keys...).
+/// Several connections of the same type may exist. `isDefault` marks the preferred one and there
+/// is at most ONE default per type (enforced when saving). When the default fails, the app falls
+/// back to the other ACTIVE connections of that type (see tryConnections).
+model Connection {
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  type        ConnectionType
+  name        String // label, unique within its type (e.g. "Gmail facturas")
+  description String?
+  config      Json // secrets live here (password, privateKey...); masked before reaching the browser
+  status      ConnectionStatus   @default(ACTIVE)
+  isDefault   Boolean            @default(false)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  deletedAt   DateTime?
+
+  @@unique([type, name])
+  @@index([type, isDefault])
+}
+
+/// Email templates looked up by their unique `name` (e.g. "INVOICE").
+/// `html` / `text` contain {{placeholders}} filled in when the email is built.
+model EmailTemplate {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  name      String    @unique // e.g. INVOICE; this is how templates are fetched
+  html      String
+  text      String
+  to        String[] // default recipients (added to the customer's email); empty when there are none
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}

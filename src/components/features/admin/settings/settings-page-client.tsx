@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Settings as SettingsIcon, Plus, Edit, Eye, Save, X, ArrowLeft } from "lucide-react";
-import { Settings } from "@prisma/client";
+import { Settings, Connection } from "@prisma/client";
+import { ConnectionsSection } from "@/components/features/admin/settings/connections-section";
 import { getSettingsAction, createSettingsAction, updateSettingsAction } from "@/lib/actions/settingActions";
 import { toast } from "@/hooks/use-toast";
 import { friendlyActionError } from "@/lib/utils/action-error";
@@ -33,6 +34,8 @@ const PERMISSION_MANAGE = "settings:manage";
 interface SettingsPageClientProps {
   /** Loaded on the server (secrets already masked) */
   initialSettings: Settings[];
+  /** Connections (secrets masked) */
+  initialConnections: Connection[];
   /** Permissions resolved on the server from the session */
   permissions: string[];
   initialInactivity: InactivityConfig;
@@ -42,6 +45,7 @@ interface SettingsPageClientProps {
 
 export function SettingsPageClient({
   initialSettings,
+  initialConnections,
   permissions,
   initialInactivity,
   initialPos,
@@ -200,9 +204,21 @@ export function SettingsPageClient({
         onSaved={loadSettings}
       />
 
-      <EmailSenderCard canEdit={canUpdate} initial={initialEmailSender} />
+      <ConnectionsSection
+        initialConnections={initialConnections}
+        canCreate={canCreate}
+        canUpdate={canUpdate}
+        canDelete={canManage || permissions.includes("settings:delete")}
+      />
 
-      <PosSettingsCard canEdit={canUpdate} initial={initialPos} />
+      {/* These two edit the principal connection of their type; keyed so they reload when it changes */}
+      <EmailSenderCard
+        key={`${initialEmailSender.email}|${initialEmailSender.passwordSet}`}
+        canEdit={canUpdate}
+        initial={initialEmailSender}
+      />
+
+      <PosSettingsCard key={JSON.stringify(initialPos)} canEdit={canUpdate} initial={initialPos} />
 
       <InactivitySettingsCard canEdit={canUpdate} initial={initialInactivity} />
 
