@@ -4,6 +4,7 @@
 
 services:
   mongo:
+    container_name: biller-mongo
     image: mongo:7
     restart: unless-stopped
     command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
@@ -18,6 +19,7 @@ services:
       start_period: 15s
 
   minio:
+    container_name: biller-minio
     image: quay.io/minio/minio:latest
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -36,6 +38,7 @@ services:
       retries: 20
 
   minio-init:
+    container_name: biller-minio-init
     image: quay.io/minio/mc:latest
     depends_on:
       minio:
@@ -53,6 +56,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-biller}
 
   init:
+    container_name: biller-init
     build: .
     profiles: ["tools"]
     depends_on:
@@ -63,6 +67,7 @@ services:
     command: ["npm", "run", "db:push"]
 
   app:
+    container_name: biller-app
     build: .
     restart: unless-stopped
     depends_on:

@@ -136,7 +136,7 @@ export function BillingSummary({
           />
         ) : (
           // Same size/position as "Cobrar"; shows the invoice status instead
-          <Button variant="outline" disabled className="h-12 w-full text-base">
+          <Button variant="outline" disabled className="h-16 w-full text-xl">
             {getSaleStatusLabel(displayData.status)}
           </Button>
         )}

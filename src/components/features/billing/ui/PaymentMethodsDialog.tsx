@@ -168,8 +168,8 @@ export function PaymentMethodsDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!charging) setOpen(v); }}>
       <DialogTrigger asChild>
-        <Button className="h-12 w-full bg-orange-500 text-lg hover:bg-orange-600" disabled={!!cartIsEmpty || !!checkoutClosed || !isCashRegisterOpen}>
-          <GsIcon className="mr-2 h-6 w-6" /> Cobrar
+        <Button className="h-16 w-full bg-orange-500 text-2xl font-bold hover:bg-orange-600" disabled={!!cartIsEmpty || !!checkoutClosed || !isCashRegisterOpen}>
+          <GsIcon className="mr-2 h-8 w-8" /> Cobrar
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">

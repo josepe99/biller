@@ -16,6 +16,7 @@
 
 services:
   mongo:
+    container_name: biller-mongo
     image: mongo:7
     # --quiet hides the per-connection log lines (healthcheck/app connect+disconnect noise)
     command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
@@ -33,12 +34,13 @@ services:
       start_period: 15s
 
   minio:
+    container_name: biller-minio
     # Official minio/minio images were removed from Docker Hub and Quay; use Bitnami's archived build.
     image: bitnamilegacy/minio:latest
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-      MINIO_DEFAULT_BUCKETS: biller
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+      MINIO_DEFAULT_BUCKETS: ${S3_BUCKET:-biller}
     ports:
       - "127.0.0.1:${MINIO_PORT:-}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-}:9001"
@@ -52,6 +54,7 @@ services:
       start_period: 10s
 
   app:
+    container_name: biller-app
     build:
       context: .
       dockerfile: Dockerfile.dev
@@ -62,15 +65,16 @@ services:
         condition: service_healthy
     ports:
       # All interfaces (phone/LAN access); empty host port = random free port.
-      - "0.0.0.0:${APP_PORT:-3000}:3000"
+      - "0.0.0.0:${APP_PORT:-}:3000"
     environment:
-      DATABASE_URL: mongodb://mongo:27017/pos-system?replicaSet=rs0&directConnection=true
-      S3_ENDPOINT: http://minio:9000
-      S3_REGION: us-east-1
-      S3_BUCKET: biller
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
-      S3_FORCE_PATH_STYLE: "true"
+      # Values come from .env next to this file; defaults keep it working without one.
+      DATABASE_URL: ${DATABASE_URL:-mongodb://mongo:27017/pos-system?replicaSet=rs0&directConnection=true}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-biller}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
       # File watching through bind mounts (needed on Windows/macOS Docker; harmless on Linux)
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
