@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { SaleStatus } from "@prisma/client";
 import type { InvoiceFilters } from "@/lib/types/invoices";
+import { LIVE_ITEMS, LIVE_SALE } from "@/lib/constants/sale-filters";
 
 type SaleWithRelations = Awaited<
   ReturnType<typeof prisma.sale.findMany>
@@ -99,9 +100,9 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
 
   async getBySaleNumber(saleNumber: string) {
     return await prisma.sale.findUnique({
-      where: { saleNumber, deletedAt: null },
+      where: { saleNumber, ...LIVE_SALE },
       include: {
-        saleItems: { include: { product: true } },
+        saleItems: { where: LIVE_ITEMS, include: { product: true } },
         user: true,
         customer: true,
       },
@@ -110,9 +111,9 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
 
   async getById(id: string) {
     return await prisma.sale.findUnique({
-      where: { id, deletedAt: null },
+      where: { id, ...LIVE_SALE },
       include: {
-        saleItems: { include: { product: true } },
+        saleItems: { where: LIVE_ITEMS, include: { product: true } },
         user: true,
         customer: true,
       },
@@ -125,11 +126,11 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       take: limit,
       orderBy: { createdAt: "desc" },
       include: {
-        saleItems: { include: { product: true } },
+        saleItems: { where: LIVE_ITEMS, include: { product: true } },
         user: true,
         customer: true,
       },
-      where: { deletedAt: null, userId: userId },
+      where: { ...LIVE_SALE, userId: userId },
     });
   }
 
@@ -148,7 +149,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       search,
     } = filters;
 
-    const conditions: Prisma.SaleWhereInput[] = [{ deletedAt: null }];
+    const conditions: Prisma.SaleWhereInput[] = [LIVE_SALE];
 
     if (cashierId) {
       conditions.push({ userId: cashierId });
@@ -252,7 +253,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
     const users = await prisma.user.findMany({
       where: {
         deletedAt: null,
-        sales: { some: { deletedAt: null } },
+        sales: { some: LIVE_SALE },
       },
       select: {
         id: true,
@@ -280,9 +281,9 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
     limit: number,
     offset: number
   ) {
-    const where: Prisma.SaleWhereInput = { deletedAt: null };
+    const where: Prisma.SaleWhereInput = { ...LIVE_SALE };
     if (filters.userId) where.userId = filters.userId;
-    if (filters.statuses?.length) where.status = { in: filters.statuses };
+    if (filters.statuses?.length) where.status = { in: filters.statuses, not: SaleStatus.DRAFT };
     if (filters.dateFrom || filters.dateTo) {
       where.createdAt = {
         ...(filters.dateFrom ? { gte: filters.dateFrom } : {}),
@@ -332,7 +333,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
   /** Number of the user's most recent invoice (null when they have none). */
   async getLatestSaleNumber(userId: string): Promise<string | null> {
     const sale = await prisma.sale.findFirst({
-      where: { deletedAt: null, userId },
+      where: { ...LIVE_SALE, userId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { saleNumber: true },
     });
@@ -347,7 +348,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
     current: { id: string; createdAt: Date },
     filter: { userId?: string; dateFrom?: Date; dateTo?: Date } = {}
   ): Promise<{ previous: string | null; next: string | null }> {
-    const base: Prisma.SaleWhereInput = { deletedAt: null };
+    const base: Prisma.SaleWhereInput = { ...LIVE_SALE };
     if (filter.userId) base.userId = filter.userId;
     if (filter.dateFrom || filter.dateTo) {
       base.createdAt = {
@@ -398,7 +399,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
    */
   async getSalesHistorySummary(userId: string, limit = 50) {
     return await prisma.sale.findMany({
-      where: { deletedAt: null, userId },
+      where: { ...LIVE_SALE, userId },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: HISTORY_SUMMARY_SELECT,
@@ -413,7 +414,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
     const text = numericLike ? { contains: q } : { contains: q, mode: "insensitive" as const };
     return await prisma.sale.findMany({
       where: {
-        deletedAt: null,
+        ...LIVE_SALE,
         OR: [
           { saleNumber: text },
           { customer: { OR: [{ ruc: text }, ...(numericLike ? [] : [{ name: text }])] } },
@@ -431,7 +432,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
   async searchSales(query: string, limit = 20) {
     return await prisma.sale.findMany({
       where: {
-        deletedAt: null,
+        ...LIVE_SALE,
         OR: [
           { saleNumber: { contains: query, mode: "insensitive" } },
           {
@@ -445,7 +446,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
         ],
       },
       include: {
-        saleItems: { include: { product: true } },
+        saleItems: { where: LIVE_ITEMS, include: { product: true } },
         user: true,
         customer: true,
       },

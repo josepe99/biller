@@ -30,6 +30,8 @@ model User {
   closedCashRegisters CashRegister[]       @relation("CashRegisterClosedBy")
   transactions        Transaction[]        @relation("TransactionUser")
   creditNotes         CreditNote[]
+  deletedSaleItems    SaleItem[]           @relation("SaleItemDeletedBy")
+  requestedSaleItems  SaleItem[]           @relation("SaleItemRequestedBy")
 }
 
 // Role model for defining user roles
@@ -105,17 +107,17 @@ model RolePermission {
 
 // Session model for authentication without JWT
 model Session {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
-  refreshBefore DateTime // Session must be refreshed before this time (will be set to createdAt + 5 days in application code)
-  userId        String    @db.ObjectId
-  loggedAt      DateTime  @default(now()) // When the user logged in
-  expiresAt     DateTime // Session expiration (1 hour from creation)
-  userAgent     String? // Browser/device info for security
-  ipAddress     String? // IP address for security tracking
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  refreshBefore  DateTime // Session must be refreshed before this time (will be set to createdAt + 5 days in application code)
+  userId         String    @db.ObjectId
+  loggedAt       DateTime  @default(now()) // When the user logged in
+  expiresAt      DateTime // Session expiration (1 hour from creation)
+  userAgent      String? // Browser/device info for security
+  ipAddress      String? // IP address for security tracking
   lastActivityAt DateTime? // Last user activity (heartbeat); used for inactivity timeout
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  deletedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
 
   // Relations
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -194,19 +196,24 @@ model Sale {
 
 // Sale item model for individual items in a sale
 model SaleItem {
-  id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  quantity  Int
-  unitPrice Float // price actually charged per unit (after discount)
-  total     Float
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  quantity        Int
+  unitPrice       Float // price actually charged per unit (after discount)
+  total           Float
   listPrice       Float? // price before the product discount (null on old sales)
   discountPercent Int? // product discount applied, % (null/0 = none)
-  productId String    @db.ObjectId
-  saleId    String    @db.ObjectId
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  productId       String    @db.ObjectId
+  saleId          String    @db.ObjectId
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+  // Removal audit: every removal from a sale is authorized with an admin password
+  deletedById     String?   @db.ObjectId // admin who authorized the removal
+  requestedById   String?   @db.ObjectId // logged-in user who asked for it
 
   // Relations
+  deletedBy       User?            @relation("SaleItemDeletedBy", fields: [deletedById], references: [id])
+  requestedBy     User?            @relation("SaleItemRequestedBy", fields: [requestedById], references: [id])
   product         Product          @relation(fields: [productId], references: [id])
   sale            Sale             @relation(fields: [saleId], references: [id])
   creditNoteItems CreditNoteItem[]
@@ -344,6 +351,7 @@ enum UserRole {
 }
 
 enum SaleStatus {
+  DRAFT // open POS cart, persisted item by item; saleNumber is a `DRAFT-<id>` placeholder until charged
   PENDING
   COMPLETED
   CANCELLED
@@ -460,15 +468,15 @@ enum ConnectionStatus {
 /// is at most ONE default per type (enforced when saving). When the default fails, the app falls
 /// back to the other ACTIVE connections of that type (see tryConnections).
 model Connection {
-  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
   type        ConnectionType
   name        String // label, unique within its type (e.g. "Gmail facturas")
   description String?
   config      Json // secrets live here (password, privateKey...); masked before reaching the browser
-  status      ConnectionStatus   @default(ACTIVE)
-  isDefault   Boolean            @default(false)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  status      ConnectionStatus @default(ACTIVE)
+  isDefault   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
   deletedAt   DateTime?
 
   @@unique([type, name])

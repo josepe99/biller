@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { LIVE_SALE } from '@/lib/constants/sale-filters'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
 import {
   AUTO_CLOSE_NOTE,
@@ -91,7 +92,7 @@ export async function sweepInactivity(): Promise<{ closedRegisters: number; expi
           _max: { lastActivityAt: true, createdAt: true },
         }),
         prisma.sale.aggregate({
-          where: { cashRegisterId: reg.id },
+          where: { cashRegisterId: reg.id, ...LIVE_SALE },
           _max: { createdAt: true },
         }),
       ])

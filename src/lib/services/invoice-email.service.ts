@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { emailTemplateController } from '@/lib/controllers/emailTemplate.controller'
 import { INVOICE_RAW_PLACEHOLDERS, INVOICE_TEMPLATE_NAME } from '@/lib/constants/email-templates'
 import { formatParaguayanCurrency } from '@/lib/utils'
+import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters'
 
 const BUSINESS_SETTING_NAME = 'business_setting'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -71,11 +72,11 @@ async function readBusiness() {
  */
 export async function prepareInvoiceEmail(saleNumber: string): Promise<PreparedInvoiceEmail> {
   const sale = await prisma.sale.findFirst({
-    where: { saleNumber, deletedAt: null },
+    where: { saleNumber, ...LIVE_SALE },
     include: {
       customer: true,
       user: { select: { name: true, lastname: true } },
-      saleItems: { where: { deletedAt: null }, include: { product: { select: { name: true } } } },
+      saleItems: { where: LIVE_ITEMS, include: { product: { select: { name: true } } } },
     },
   })
   if (!sale) return { ready: false, reason: 'SALE_NOT_FOUND' }

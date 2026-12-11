@@ -139,7 +139,9 @@ export interface UserSalesReportRow {
 const buildSaleMatch = (filters: BaseSaleFilters = {}) => {
   const { from, to, status, checkoutId, userId, customerId } = filters;
   const match: Record<string, unknown> = { deletedAt: null };
-  const statuses = status?.length ? status : [SaleStatus.COMPLETED];
+  // DRAFT sales are open carts, never part of a report
+  const requested = (status ?? []).filter((s) => s !== SaleStatus.DRAFT);
+  const statuses = requested.length ? requested : [SaleStatus.COMPLETED];
   match.status = statuses.length === 1 ? statuses[0] : { $in: statuses };
 
   const fromDate = parseDate(from);

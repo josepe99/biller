@@ -432,7 +432,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-56">
-                  {(Object.values(SaleStatus) as SaleStatus[]).map((status) => (
+                  {(Object.values(SaleStatus) as SaleStatus[]).filter((s) => s !== SaleStatus.DRAFT).map((status) => (
                     <DropdownMenuCheckboxItem
                       key={status}
                       checked={filters.statuses.includes(status)}
@@ -987,7 +987,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                {(Object.values(SaleStatus) as SaleStatus[]).map((status) => (
+                {(Object.values(SaleStatus) as SaleStatus[]).filter((s) => s !== SaleStatus.DRAFT).map((status) => (
                   <DropdownMenuCheckboxItem
                     key={status}
                     checked={filters.statuses.includes(status)}

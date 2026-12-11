@@ -1,6 +1,7 @@
 import { Checkout, CheckoutSummary, CheckoutWithSales } from '@/lib/types';
 import { BaseDatasource } from '@/lib/datasources/base.datasource';
 import { prisma } from '@/lib/prisma';
+import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters';
 
 export class CheckoutDatasource extends BaseDatasource<'checkout'> {
   constructor() {
@@ -25,6 +26,7 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
       },
       include: {
         sales: {
+          where: LIVE_SALE,
           include: {
             user: {
               select: {
@@ -76,6 +78,7 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
       },
       include: {
         sales: {
+          where: LIVE_SALE,
           include: {
             user: {
               select: {
@@ -118,7 +121,7 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
         updatedAt: new Date(),
       },
       include: {
-        sales: true,
+        sales: { where: LIVE_SALE },
         cashRegisters: true,
       },
     });
@@ -161,6 +164,7 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
       },
       include: {
         sales: {
+          where: LIVE_SALE,
           include: {
             user: {
               select: {
@@ -175,6 +179,7 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
               },
             },
             saleItems: {
+              where: LIVE_ITEMS,
               include: {
                 product: {
                   select: {

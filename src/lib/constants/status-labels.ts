@@ -10,6 +10,7 @@ const labelOf = (map: LabelMap, value: string | null | undefined): string =>
 
 /** Sale / invoice status (Prisma `SaleStatus`) */
 export const SALE_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'En curso',
   PENDING: 'Pendiente',
   COMPLETED: 'Completada',
   CANCELLED: 'Cancelada',

@@ -2,6 +2,7 @@ import { BaseDatasource } from './base.datasource';
 import { prisma } from '@/lib/prisma';
 import { CreditNoteStatus } from '@prisma/client';
 import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
+import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters';
 
 interface CreditNoteItemInput {
   saleItemId?: string;
@@ -77,7 +78,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
         sale: {
           include: {
             customer: true,
-            saleItems: true,
+            saleItems: { where: LIVE_ITEMS },
           },
         },
         issuedBy: true,
@@ -126,7 +127,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
 
   async getSuggestedNumberForSale(saleId: string) {
     const sale = await prisma.sale.findUnique({
-      where: { id: saleId, deletedAt: null },
+      where: { id: saleId, ...LIVE_SALE },
       select: { saleNumber: true },
     });
 
@@ -163,8 +164,8 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
 
   async create(input: CreateCreditNoteInput) {
     const sale = await prisma.sale.findUnique({
-      where: { id: input.saleId, deletedAt: null },
-      include: { saleItems: true },
+      where: { id: input.saleId, ...LIVE_SALE },
+      include: { saleItems: { where: LIVE_ITEMS } },
     });
 
     if (!sale) {
