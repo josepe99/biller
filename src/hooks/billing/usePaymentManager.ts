@@ -8,6 +8,7 @@ export function usePaymentManager({
   handleGenerateInvoiceNumber,
   resetCart,
   resetCustomer,
+  flushCart,
 }: any) {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
@@ -20,6 +21,8 @@ export function usePaymentManager({
     payments: { method: string; amount: number; voucherIdentifier?: string }[]
   ) => {
     if (!user || !checkout) return;
+    // Every scanned product must be saved before charging, or the invoice could miss it
+    await flushCart?.();
     const res = await chargeSaleDraftAction(payments);
     if (!res.ok) {
       toast({ title: "No se pudo cobrar", description: res.message, variant: "destructive" });

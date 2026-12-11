@@ -1,7 +1,8 @@
 'use server'
 
 import { CustomError } from '@/lib/error/custom-error'
-import { getCurrentUserId } from '@/lib/utils/current-user'
+import { cookies } from 'next/headers'
+import { SessionController } from '@/lib/controllers/session.controller'
 import {
   SaleDraftController,
   type DraftPayment,
@@ -16,7 +17,10 @@ import {
 export type DraftResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string }
 
 async function run<T>(fn: (controller: SaleDraftController) => Promise<T>): Promise<DraftResult<T>> {
-  const userId = await getCurrentUserId()
+  // A valid session only (validateSession rejects expired / logged-out sessions)
+  const sessionId = (await cookies()).get('sessionId')?.value
+  const session = sessionId ? await new SessionController().validateSession(sessionId).catch(() => null) : null
+  const userId = session?.userId
   if (!userId) {
     return { ok: false, code: 'SESSION_EXPIRED', message: 'Tu sesión venció. Inicia sesión nuevamente.' }
   }

@@ -8,9 +8,9 @@ import {
   type DraftWithItems,
 } from '@/lib/datasources/saleDraft.datasource'
 import { authorizeWithAdminPassword } from '@/lib/services/admin-authorization.service'
-import { calculateCartTotals, calculateItemDetails } from '@/lib/utils/cart-calculations'
+import { calculateItemDetails } from '@/lib/utils/cart-calculations'
 import { generateInvoiceNumber } from '@/lib/utils/invoice-generator'
-import type { CartItem, Product } from '@/lib/types'
+import type { Product } from '@/lib/types'
 
 /** What the POS needs to rebuild its cart after a reload. */
 export interface DraftView {
@@ -104,7 +104,7 @@ export class SaleDraftController {
     if (!product) throw new CustomError('Producto no encontrado.', 'PRODUCT_NOT_FOUND')
 
     if (line) {
-      await saleDraftDatasource.updateItem(line.id, linePrices(product, line.quantity + quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(product, line.quantity + quantity))
     } else {
       await saleDraftDatasource.createItem(draft.id, product.id, linePrices(product, quantity))
     }
@@ -126,15 +126,17 @@ export class SaleDraftController {
 
     if (quantity === line.quantity) return toView(draft)
     if (quantity > line.quantity) {
-      await saleDraftDatasource.updateItem(line.id, linePrices(line.product, quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(line.product, quantity))
       return this.view(draft.id)
     }
 
     const admin = await authorizeWithAdminPassword(this.userId, adminPassword ?? '')
-    await saleDraftDatasource.removeItem(line.id, { deletedById: admin.id, requestedById: this.userId })
-    if (quantity > 0) {
-      await saleDraftDatasource.createItem(draft.id, line.productId, linePrices(line.product, quantity))
-    }
+    await saleDraftDatasource.replaceItem(
+      draft.id,
+      line,
+      { deletedById: admin.id, requestedById: this.userId },
+      quantity > 0 ? linePrices(line.product, quantity) : null
+    )
     return this.view(draft.id)
   }
 
@@ -160,11 +162,6 @@ export class SaleDraftController {
       throw new CustomError('No hay productos para cobrar.', 'DRAFT_EMPTY')
     }
 
-    const cart = toView(draft).items.map(
-      (i) => ({ ...i.product, ...calculateItemDetails(i.product, i.quantity) }) as CartItem
-    )
-    const totals = calculateCartTotals(cart)
-
     const sale = await saleDraftDatasource.charge({
       saleId: draft.id,
       checkoutId: ctx.checkoutId,
@@ -172,11 +169,15 @@ export class SaleDraftController {
       buildSaleNumber: ({ invoicePrefix, invoiceMiddle, usedSequence }) =>
         // generateInvoiceNumber prints `sequence + 1`; usedSequence is the number just taken.
         generateInvoiceNumber({ prefix: invoicePrefix, middle: invoiceMiddle, sequence: usedSequence - 1 }),
-      totals: {
-        total: totals.total,
-        subtotal: totals.subtotalWithoutIva,
-        tax: totals.totalIvaAmount,
-        discount: totals.discountTotal ?? 0,
+      // Totals from the prices stored on each line (scan time), not today's product prices
+      computeTotals: (items) => {
+        let total = 0, tax = 0, discount = 0
+        for (const i of items) {
+          total += i.total
+          tax += i.total / (i.product.iva === 5 ? 21 : 11)
+          discount += ((i.listPrice ?? i.unitPrice) - i.unitPrice) * i.quantity
+        }
+        return { total, subtotal: total - tax, tax, discount }
       },
       payments: payments.map((p) => ({
         paymentMethod: p.method as PaymentMethod,

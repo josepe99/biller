@@ -53,6 +53,7 @@ export default function BillingModule() {
     confirmRemoval,
     cancelRemoval,
     resetCart,
+    flushCart,
     lastAddedProductId,
     cartTotals
   } = useCartManager({
@@ -155,7 +156,8 @@ export default function BillingModule() {
     checkout,
     handleGenerateInvoiceNumber,
     resetCart,
-    resetCustomer
+    resetCustomer,
+    flushCart
   })
 
   const { iva5PercentAmount, iva10PercentAmount, total } = cartTotals

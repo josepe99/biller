@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { Prisma, SaleStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { CustomError } from '@/lib/error/custom-error'
 import { LIVE_ITEMS, draftSaleNumber } from '@/lib/constants/sale-filters'
 
 const DRAFT_INCLUDE = {
@@ -13,6 +14,21 @@ const DRAFT_INCLUDE = {
 } satisfies Prisma.SaleInclude
 
 export type DraftWithItems = Prisma.SaleGetPayload<{ include: typeof DRAFT_INCLUDE }>
+
+const isWriteConflict = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034'
+
+/** MongoDB aborts one of two transactions touching the same sale; the loser simply retries. */
+async function withConflictRetry<T>(run: () => Promise<T>, attempts = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await run()
+    } catch (error) {
+      if (!isWriteConflict(error) || i >= attempts) throw error
+      await new Promise((r) => setTimeout(r, 20 * i + Math.random() * 30))
+    }
+  }
+}
 
 export interface DraftLinePrices {
   quantity: number
@@ -58,19 +74,52 @@ export class SaleDraftDatasource {
     return prisma.sale.update({ where: { id: saleId }, data: { customerId } })
   }
 
+  /**
+   * Runs line writes only while the sale is still a DRAFT. Touching the sale document inside the
+   * transaction makes it conflict with a concurrent `charge`, so a line can never be written into
+   * a sale that was just charged (it fails with DRAFT_CLOSED instead).
+   */
+  private async onOpenDraft(saleId: string, write: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+    try {
+      await withConflictRetry(() =>
+        prisma.$transaction(async (tx) => {
+          await tx.sale.update({ where: { id: saleId, status: SaleStatus.DRAFT }, data: { updatedAt: new Date() } })
+          await write(tx)
+        })
+      )
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2025', 'P2034'].includes(error.code)) {
+        throw new CustomError('La venta ya fue cobrada o cambió. Recarga e intenta de nuevo.', 'DRAFT_CLOSED')
+      }
+      throw error
+    }
+  }
+
   createItem(saleId: string, productId: string, prices: DraftLinePrices) {
-    return prisma.saleItem.create({ data: { saleId, productId, ...prices, deletedAt: null } })
+    return this.onOpenDraft(saleId, (tx) =>
+      tx.saleItem.create({ data: { saleId, productId, ...prices, deletedAt: null } })
+    )
   }
 
-  updateItem(itemId: string, prices: DraftLinePrices) {
-    return prisma.saleItem.update({ where: { id: itemId }, data: prices })
+  updateItem(saleId: string, itemId: string, prices: DraftLinePrices) {
+    return this.onOpenDraft(saleId, (tx) => tx.saleItem.update({ where: { id: itemId }, data: prices }))
   }
 
-  /** Audited soft delete: the line stays in the database with who authorized and who asked. */
-  removeItem(itemId: string, audit: { deletedById: string; requestedById: string }) {
-    return prisma.saleItem.update({
-      where: { id: itemId },
-      data: { deletedAt: new Date(), ...audit },
+  /**
+   * Audited soft delete (the line stays with who authorized and who asked), optionally replaced
+   * by a line with the remaining quantity — both in the same transaction.
+   */
+  replaceItem(
+    saleId: string,
+    item: { id: string; productId: string },
+    audit: { deletedById: string; requestedById: string },
+    remaining: DraftLinePrices | null
+  ) {
+    return this.onOpenDraft(saleId, async (tx) => {
+      await tx.saleItem.update({ where: { id: item.id }, data: { deletedAt: new Date(), ...audit } })
+      if (remaining) {
+        await tx.saleItem.create({ data: { saleId, productId: item.productId, ...remaining, deletedAt: null } })
+      }
     })
   }
 
@@ -83,10 +132,19 @@ export class SaleDraftDatasource {
     checkoutId: string
     cashRegisterId: string
     buildSaleNumber: (checkout: { invoicePrefix: string; invoiceMiddle: string; usedSequence: number }) => string
-    totals: { total: number; subtotal: number; tax: number; discount: number }
+    /** Totals from the live lines, read INSIDE the transaction (so they match what is charged). */
+    computeTotals: (items: DraftWithItems['saleItems']) => { total: number; subtotal: number; tax: number; discount: number }
     payments: Prisma.TransactionCreateManySaleInput[]
   }) {
-    return prisma.$transaction(async (tx) => {
+    return withConflictRetry(() => prisma.$transaction(async (tx) => {
+      // Lock the draft first: a concurrent line write now conflicts with this transaction.
+      await tx.sale.update({ where: { id: input.saleId, status: SaleStatus.DRAFT }, data: { updatedAt: new Date() } })
+      const items = await tx.saleItem.findMany({
+        where: { saleId: input.saleId, ...LIVE_ITEMS },
+        include: { product: true },
+      })
+      if (items.length === 0) throw new CustomError('No hay productos para cobrar.', 'DRAFT_EMPTY')
+
       // Atomic increment: two cashiers on the same checkout never get the same number.
       const checkout = await tx.checkout.update({
         where: { id: input.checkoutId },
@@ -103,7 +161,7 @@ export class SaleDraftDatasource {
         data: {
           saleNumber,
           status: SaleStatus.COMPLETED,
-          ...input.totals,
+          ...input.computeTotals(items),
           cashRegisterId: input.cashRegisterId,
           // The invoice date is the charge time, not when the first product was scanned.
           createdAt: new Date(),
@@ -111,7 +169,7 @@ export class SaleDraftDatasource {
         },
         select: { id: true, saleNumber: true },
       })
-    })
+    }))
   }
 }
 

@@ -133,6 +133,9 @@ export function useCartManager({
 
   const cancelRemoval = () => setPendingRemoval(null)
 
+  /** Resolves when every pending cart write reached the server (call before charging). */
+  const flushCart = () => queue.current.then(() => undefined)
+
   /** Clears the local cart (after charging, the draft is already a completed sale). */
   const resetCart = () => setCart([])
 
@@ -148,6 +151,7 @@ export function useCartManager({
     cancelRemoval,
     resetCart,
     reloadCart: reload,
+    flushCart,
     lastAddedProductId,
     cartTotals
   }
