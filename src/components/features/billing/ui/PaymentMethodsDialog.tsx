@@ -304,7 +304,7 @@ export function PaymentMethodsDialog({
 
               {/* Quick "received" amounts for the first cash line */}
               {idx === firstCashIdx && p.method === 'CASH' && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {quickAmounts.map((amount, i) => (
                     <Button
                       key={amount}

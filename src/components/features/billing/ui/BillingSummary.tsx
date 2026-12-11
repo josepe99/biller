@@ -77,25 +77,27 @@ export function BillingSummary({
   const discount = isCurrent ? discountSavings : displayData.discount ?? 0;
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-3">
-      {isCurrent ? (
-        <CustomerInfo
-          customerRuc={customerRuc}
-          customerInfo={customerInfo}
-          handleCustomerRucChange={handleCustomerRucChange}
-        />
-      ) : displayData.customerName || displayData.customerRuc ? (
-        // Same big customer block as the editable view, without Cambiar / Quitar
-        <SelectedCustomer name={displayData.customerName || 'Sin nombre'} ruc={displayData.customerRuc} />
-      ) : (
-        <div>
-          <label className="text-xs text-muted-foreground">Cliente · RUC (opcional)</label>
-          <div className="mt-1 flex items-center gap-2">
-            <Input placeholder="Sin cliente" disabled className="flex-1 text-sm" />
-            <Button type="button" disabled className="flex h-9 w-9 items-center justify-center">+</Button>
+    <div className="flex flex-1 flex-col gap-3">
+      <div className="m-3">
+        {isCurrent ? (
+          <CustomerInfo
+            customerRuc={customerRuc}
+            customerInfo={customerInfo}
+            handleCustomerRucChange={handleCustomerRucChange}
+          />
+        ) : displayData.customerName || displayData.customerRuc ? (
+          // Same big customer block as the editable view, without Cambiar / Quitar
+          <SelectedCustomer name={displayData.customerName || 'Sin nombre'} ruc={displayData.customerRuc} />
+        ) : (
+          <div>
+            <label className="text-xs text-muted-foreground">Cliente · RUC (opcional)</label>
+            <div className="mt-1 flex items-center gap-2">
+              <Input placeholder="Sin cliente" disabled className="flex-1 text-sm" />
+              <Button type="button" disabled className="flex h-9 w-9 items-center justify-center">+</Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {isCurrent && emailConfigured && customerInfo?.email && (
         <p className="flex items-start gap-1.5 rounded-md bg-blue-50 px-2 py-1.5 text-xs text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
@@ -107,16 +109,18 @@ export function BillingSummary({
         </p>
       )}
 
-      <div className={`grid grid-cols-2 gap-x-3 gap-y-2 ${isCurrent && emailConfigured && customerInfo?.email ? '' : 'border-t pt-3'}`}>
-        <Figure label="Subtotal" value={formatParaguayanCurrency(subtotal)} />
-        <Figure label="Descuento" value={discount ? formatParaguayanCurrency(discount) : 'Gs 0'} />
-        <Figure label="IVA 5%" value={formatParaguayanCurrency(iva5)} />
-        <Figure label="IVA 10%" value={formatParaguayanCurrency(iva10)} />
+      <div className="m-3">
+        <div className={`grid grid-cols-2 gap-x-3 gap-y-2 ${isCurrent && emailConfigured && customerInfo?.email ? '' : 'border-t pt-3'}`}>
+          <Figure label="Subtotal" value={formatParaguayanCurrency(subtotal)} />
+          <Figure label="Descuento" value={discount ? formatParaguayanCurrency(discount) : 'Gs 0'} />
+          <Figure label="IVA 5%" value={formatParaguayanCurrency(iva5)} />
+          <Figure label="IVA 10%" value={formatParaguayanCurrency(iva10)} />
+        </div>
       </div>
 
       {/* Total + action, always at the bottom of the panel (and sticky on small screens) */}
       <div className="sticky bottom-0 mt-auto space-y-2 border-t bg-card pt-3">
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-baseline justify-between m-3">
           <span className="text-sm text-muted-foreground">
             Total
             {!isCurrent && <> · {getSaleStatusLabel(displayData.status)}</>}
@@ -125,6 +129,8 @@ export function BillingSummary({
             {formatParaguayanCurrency(displayData.total)}
           </span>
         </div>
+      </div>
+      <div className="m-3">
         {isCurrent ? (
           <PaymentMethodsDialog
             open={isPaymentModalOpen}

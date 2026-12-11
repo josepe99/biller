@@ -93,7 +93,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   ])
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-auto p-3 md:p-6">
+    // No inner scroll areas: the page grows with its rows and scrolls with the main window scrollbar
+    <div className="flex flex-col p-3 md:p-6">
       <PageHeader
         title="Historial de ventas"
         subtitle={`${history.totalCount} venta${history.totalCount === 1 ? '' : 's'}`}
@@ -118,10 +119,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <Stat label="Reembolsadas" value={String(history.refundedCount)} />
       </div>
 
-      {/* Table fills the remaining height */}
-      <div className="min-h-[17.5rem] flex-1 overflow-auto rounded-lg border">
+      {/* Full-height table (no own scroll); the header row stays visible while the page scrolls */}
+      <div className="rounded-lg border">
         {history.rows.length === 0 ? (
-          <div className="flex h-full min-h-[15rem] flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
+          <div className="flex min-h-[15rem] flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
             <ReceiptText className="h-10 w-10 opacity-40" />
             <p>No hay ventas para los filtros seleccionados.</p>
           </div>
