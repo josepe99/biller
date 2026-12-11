@@ -10,6 +10,14 @@ export class CustomerController extends BaseController<CustomerDataSource> {
     return await this.datasource.findByRuc(ruc);
   }
 
+  async suggest(query: string, limit?: number) {
+    return await this.datasource.suggest(query, limit);
+  }
+
+  async getPage(query: string, params?: { page?: number; pageSize?: number }) {
+    return await this.datasource.getPage(query, params);
+  }
+
   async search(query: string) {
     return await this.datasource.search(query);
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SALE_STATUS_LABELS } from "@/lib/constants/status-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getDailySalesReportAction,
@@ -85,12 +86,7 @@ const MONTHS = [
   "Diciembre",
 ] as const;
 
-const STATUS_LABELS: Record<SaleStatus, string> = {
-  COMPLETED: "Completada",
-  PENDING: "Pendiente",
-  CANCELLED: "Cancelada",
-  REFUNDED: "Reembolsada",
-};
+const STATUS_LABELS = SALE_STATUS_LABELS as Record<SaleStatus, string>;
 
 interface ReportsDashboardProps {
   onBack?: () => void;

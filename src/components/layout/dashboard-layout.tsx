@@ -6,7 +6,7 @@ import { getSettingsByNameAction } from "@/lib/actions/settingActions";
 import { SessionValidator } from "@/components/auth/session-validator";
 import { InactivityWatcher } from "@/components/auth/inactivity-watcher";
 import { getLowStockCountAction } from "@/lib/actions/productActions";
-import { LayoutDashboard, ShoppingCart, Package, Users, Wallet } from "lucide-react";
+import { LayoutDashboard, ShoppingCart, Package, Users, Wallet, History } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import CloseCashRegisterModal from "./CloseCashRegisterModal";
@@ -23,11 +23,14 @@ import Link from "next/link";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
+  /** Permissions resolved on the server, used until the client auth context hydrates */
+  initialPermissions?: string[];
 }
 
-export default function DashboardLayout({ children }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, initialPermissions }: DashboardLayoutProps) {
   const pathname = usePathname();
-  const { permissions } = useAuth();
+  const { permissions: authPermissions } = useAuth();
+  const permissions = authPermissions.length > 0 ? authPermissions : initialPermissions ?? [];
 
   const [lowStockCount, setLowStockCount] = useState(0);
   const { user } = useAuth();
@@ -72,6 +75,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     }
   }, [businessSettingLoaded]);
 
+  // The settings page announces when the business data changes: re-read the cache (name/logo update live)
+  useEffect(() => {
+    const onUpdated = () => {
+      try {
+        const cached = localStorage.getItem("business_setting");
+        if (cached) setBusinessSetting(JSON.parse(cached));
+      } catch {
+        /* ignore corrupt cache */
+      }
+    };
+    window.addEventListener("business-setting-updated", onUpdated);
+    return () => window.removeEventListener("business-setting-updated", onUpdated);
+  }, []);
+
   // Usar configuración cacheada inmediatamente si existe
   useEffect(() => {
     if (cachedBusinessSetting && !businessSetting) {
@@ -107,6 +124,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const getActiveModule = () => {
     if (pathname.includes("/admin")) return "admin";
+    if (pathname.startsWith("/history")) return "history";
     if (pathname.includes("/stock")) return "inventory";
     if (pathname.includes("/cash-registers")) return "cash-registers";
     if (pathname.includes("/customers")) return "customers";
@@ -175,6 +193,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const navItems = [
     { href: "/", module: "billing", label: "Facturar", Icon: ShoppingCart, badge: 0 },
+    { href: "/history", module: "history", label: "Historial", Icon: History, badge: 0 },
     { href: "/customers", module: "customers", label: "Clientes", Icon: Users, badge: 0 },
     ...(permissions.includes("inventory:manage")
       ? [{ href: "/stock", module: "inventory", label: "Stock", Icon: Package, badge: lowStockCount }]
@@ -193,7 +212,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         {/* Sidebar (left on md+, bottom bar on mobile) */}
         <aside className="order-last flex h-16 w-full shrink-0 flex-row items-center justify-around border-t bg-white dark:bg-card shadow-md md:order-first md:h-auto md:w-20 md:flex-col md:justify-start md:space-y-6 md:border-r md:border-t-0 md:py-6">
           <div className="hidden md:mb-6 md:block">
-            <Image src={LOGO} alt="Biller Logo" width={40} height={40} />
+            <Link href="/" aria-label="Ir al inicio" title="Ir al inicio">
+              <Image src={LOGO} alt="Biller Logo" width={40} height={40} />
+            </Link>
           </div>
           <nav className="flex w-full flex-row items-center justify-around md:w-auto md:flex-col md:space-y-4">
             {navItems.map(({ href, module, label, Icon, badge }) => (
@@ -292,7 +313,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           </header>
 
           {/* Module Content */}
-          <main className="min-h-0 flex-1 overflow-auto p-3 md:p-6">{children}</main>
+          <main className="relative min-h-0 flex-1 overflow-auto p-3 md:p-6">{children}</main>
         </div>
       </div>
     </>

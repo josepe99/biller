@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronLeft, Plus } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Plus } from "lucide-react";
 
 interface UsersHeaderProps {
   canCreate: boolean;
@@ -16,23 +16,21 @@ export function UsersHeader({
   onCreateClick,
 }: UsersHeaderProps) {
   return (
-    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" onClick={onBack}>
-          <ChevronLeft className="h-5 w-5 mr-1" />
-          Volver al panel
-        </Button>
-        <CardTitle className="text-orange-500">Gestión de Usuarios</CardTitle>
-      </div>
-      {canCreate && (
-        <Button
-          className="bg-orange-500 hover:bg-orange-600"
-          onClick={onCreateClick}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo Usuario
-        </Button>
-      )}
-    </CardHeader>
+    <PageHeader
+      title="Usuarios"
+      onBack={onBack}
+      actions={
+        canCreate && (
+          <Button
+            size="sm"
+            className="bg-orange-500 hover:bg-orange-600"
+            onClick={onCreateClick}
+          >
+            <Plus className="mr-1 h-4 w-4" />
+            Nuevo usuario
+          </Button>
+        )
+      }
+    />
   );
 }

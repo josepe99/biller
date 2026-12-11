@@ -19,14 +19,14 @@ export function usePaymentManager({
     createSaleAction: any
   ) => {
     if (!user || !checkout) return;
-    const { subtotalWithoutIva, totalIvaAmount, total } = cartTotals;
+    const { subtotalWithoutIva, totalIvaAmount, total, discountTotal } = cartTotals;
     const saleData = {
       sale: {
         saleNumber: currentInvoiceNumber,
         total: total,
         subtotal: subtotalWithoutIva,
         tax: totalIvaAmount,
-        discount: 0,
+        discount: discountTotal ?? 0,
         status: "COMPLETED",
         userId: user.id,
         customerId: customerInfo?.id,
@@ -39,6 +39,9 @@ export function usePaymentManager({
         unitPrice: item.unitPriceWithIVA,
         total: item.lineTotalWithIVA,
         productId: item.id,
+        // Keep the pre-discount price so past invoices can show old + new price
+        listPrice: item.price,
+        discountPercent: item.discountPercent ?? 0,
       })),
       payments: payments.map((p) => {
         const paymentObj: any = {

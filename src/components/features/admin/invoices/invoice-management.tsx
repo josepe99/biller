@@ -1,5 +1,6 @@
 "use client";
 
+import { SALE_STATUS_LABELS } from "@/lib/constants/status-labels";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -37,12 +38,16 @@ import {
   RefreshCcw,
   Search,
   Lock,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { INVOICE_STATUS_OPTIONS } from "@/lib/types/invoices";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
+import { TablePagination } from "@/components/ui/table-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import { generateInvoiceListPDF } from "@/lib/actions/pdf.actions";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -54,14 +59,8 @@ interface InvoiceManagementProps {
   standalone?: boolean;
 }
 
-const PAGE_SIZE = 20;
 
-const STATUS_LABELS: Record<InvoiceStatus, string> = {
-  PENDING: "Pendiente",
-  COMPLETED: "Completada",
-  CANCELLED: "Cancelada",
-  REFUNDED: "Reembolsada",
-};
+const STATUS_LABELS = SALE_STATUS_LABELS as Record<InvoiceStatus, string>;
 
 const STATUS_BADGE_VARIANT: Record<
   InvoiceStatus,
@@ -130,22 +129,17 @@ export default function InvoiceManagement({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-
-  const totalPages = useMemo(() => {
-    if (totalCount === 0) {
-      return 1;
-    }
-    return Math.max(Math.ceil(totalCount / PAGE_SIZE), 1);
-  }, [totalCount]);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const pageRange = useMemo(() => {
     if (totalCount === 0) {
       return { from: 0, to: 0 };
     }
-    const from = (page - 1) * PAGE_SIZE + 1;
-    const to = Math.min(page * PAGE_SIZE, totalCount);
+    const from = (page - 1) * pageSize + 1;
+    const to = Math.min(page * pageSize, totalCount);
     return { from, to };
-  }, [page, totalCount]);
+  }, [page, pageSize, totalCount]);
 
   const resetFilters = useCallback(() => {
     setFilters(initialFilters);
@@ -219,8 +213,8 @@ export default function InvoiceManagement({
         filters.search && filters.search.trim().length > 0
           ? filters.search.trim()
           : undefined,
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
     };
 
     getInvoicesAction(query)
@@ -245,7 +239,7 @@ export default function InvoiceManagement({
     return () => {
       active = false;
     };
-  }, [canRead, filters, page]);
+  }, [canRead, filters, page, pageSize]);
 
   const handleRefresh = () => {
     setPage(1);
@@ -297,13 +291,13 @@ export default function InvoiceManagement({
                     role="button"
                     tabIndex={0}
                     onClick={() =>
-                      router.push(`/${encodeURIComponent(invoice.saleNumber)}`)
+                      router.push(`/history/${encodeURIComponent(invoice.saleNumber)}`)
                     }
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
                         router.push(
-                          `/${encodeURIComponent(invoice.saleNumber)}`
+                          `/history/${encodeURIComponent(invoice.saleNumber)}`
                         );
                       }
                     }}
@@ -390,6 +384,18 @@ export default function InvoiceManagement({
     );
   }
 
+  const advancedActiveCount = [
+    filters.dateFrom,
+    filters.dateTo,
+    filters.minTotal,
+    filters.maxTotal,
+  ].filter((v) => v !== null && v !== "").length;
+  const hasActiveFilters =
+    advancedActiveCount > 0 ||
+    filters.statuses.length > 0 ||
+    !!filters.cashierId ||
+    filters.search.trim().length > 0;
+
   // Handler para descargar PDF con los datos actuales
   const handleDownloadPDF = async () => {
     setPdfLoading(true);
@@ -454,154 +460,164 @@ export default function InvoiceManagement({
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="search">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <Search className="h-4 w-4" /> Buscar
-              </span>
-            </Label>
+        {/* Minimal filters (always visible) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="search"
-              placeholder="Factura, cliente o RUC"
+              aria-label="Buscar factura, cliente o RUC"
+              placeholder="Buscar factura, cliente o RUC"
               value={filters.search}
               onChange={(event) => updateFilter("search", event.target.value)}
+              className="h-9 pl-8"
             />
           </div>
-          <div className="space-y-2">
-            <Label>Estado</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="justify-between">
-                  <span className="flex items-center gap-2">
-                    <Filter className="h-4 w-4" />
-                    {filters.statuses.length > 0
-                      ? `${filters.statuses.length} seleccionado${
-                          filters.statuses.length > 1 ? "s" : ""
-                        }`
-                      : "Todos"}
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                {INVOICE_STATUS_OPTIONS.map((status) => (
-                  <DropdownMenuCheckboxItem
-                    key={status}
-                    checked={filters.statuses.includes(status)}
-                    onCheckedChange={() => toggleStatus(status)}
-                  >
-                    {STATUS_LABELS[status]}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          <div className="space-y-2">
-            <Label>Cajero</Label>
-            <Select
-              value={filters.cashierId ?? "all"}
-              onValueChange={(value) =>
-                updateFilter("cashierId", value === "all" ? null : value)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {cashiers.map((cashier) => (
-                  <SelectItem key={cashier.id} value={cashier.id}>
-                    {cashier.name}
-                    {cashier.lastname ? ` ${cashier.lastname}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="date-from">Fecha desde</Label>
-            <Input
-              id="date-from"
-              type="date"
-              value={filters.dateFrom ?? ""}
-              onChange={(event) =>
-                updateFilter("dateFrom", event.target.value || null)
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="date-to">Fecha hasta</Label>
-            <Input
-              id="date-to"
-              type="date"
-              value={filters.dateTo ?? ""}
-              onChange={(event) =>
-                updateFilter("dateTo", event.target.value || null)
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Monto total (mínimo)</Label>
-            <Input
-              type="number"
-              min={0}
-              value={filters.minTotal ?? ""}
-              onChange={(event) => {
-                const value = event.target.value;
-                updateFilter("minTotal", value === "" ? null : Number(value));
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Monto total (máximo)</Label>
-            <Input
-              type="number"
-              min={0}
-              value={filters.maxTotal ?? ""}
-              onChange={(event) => {
-                const value = event.target.value;
-                updateFilter("maxTotal", value === "" ? null : Number(value));
-              }}
-            />
-          </div>
-          <div className="flex items-end">
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-9 justify-between gap-2" aria-label="Filtrar por estado">
+                <Filter className="h-4 w-4" />
+                {filters.statuses.length > 0
+                  ? `Estado (${filters.statuses.length})`
+                  : "Estado: Todos"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {INVOICE_STATUS_OPTIONS.map((status) => (
+                <DropdownMenuCheckboxItem
+                  key={status}
+                  checked={filters.statuses.includes(status)}
+                  onCheckedChange={() => toggleStatus(status)}
+                >
+                  {STATUS_LABELS[status]}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Select
+            value={filters.cashierId ?? "all"}
+            onValueChange={(value) =>
+              updateFilter("cashierId", value === "all" ? null : value)
+            }
+          >
+            <SelectTrigger className="h-9 w-[170px]" aria-label="Filtrar por cajero">
+              <SelectValue placeholder="Cajero: Todos" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Cajero: Todos</SelectItem>
+              {cashiers.map((cashier) => (
+                <SelectItem key={cashier.id} value={cashier.id}>
+                  {cashier.name}
+                  {cashier.lastname ? ` ${cashier.lastname}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button
+            variant={showAdvanced ? "secondary" : "outline"}
+            size="sm"
+            className="h-9 gap-2"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            aria-controls="advanced-filters"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Más filtros
+            {advancedActiveCount > 0 && (
+              <Badge className="h-5 min-w-5 justify-center rounded-full px-1.5 text-xs">
+                {advancedActiveCount}
+              </Badge>
+            )}
+          </Button>
+
+          {hasActiveFilters && (
             <Button
-              variant="outline"
+              variant="ghost"
+              size="sm"
+              className="h-9 gap-1 text-muted-foreground"
               onClick={resetFilters}
               disabled={loading}
-              className="w-full"
             >
-              Limpiar filtros
+              <X className="h-4 w-4" /> Limpiar
             </Button>
-          </div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-          <span>
-            Mostrando {pageRange.from}-{pageRange.to} de {totalCount} factura
-            {totalCount === 1 ? "" : "s"}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-              disabled={page === 1 || loading}
-            >
-              Anterior
-            </Button>
-            <span>
-              Página {page} de {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-              disabled={page >= totalPages || loading}
-            >
-              Siguiente
-            </Button>
+
+        {/* Extra filters (collapsed by default) */}
+        {showAdvanced && (
+          <div
+            id="advanced-filters"
+            className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="date-from" className="text-xs text-muted-foreground">Fecha desde</Label>
+              <Input
+                id="date-from"
+                type="date"
+                className="h-9"
+                value={filters.dateFrom ?? ""}
+                onChange={(event) =>
+                  updateFilter("dateFrom", event.target.value || null)
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="date-to" className="text-xs text-muted-foreground">Fecha hasta</Label>
+              <Input
+                id="date-to"
+                type="date"
+                className="h-9"
+                value={filters.dateTo ?? ""}
+                onChange={(event) =>
+                  updateFilter("dateTo", event.target.value || null)
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="min-total" className="text-xs text-muted-foreground">Monto mínimo (Gs)</Label>
+              <Input
+                id="min-total"
+                type="number"
+                min={0}
+                className="h-9"
+                value={filters.minTotal ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateFilter("minTotal", value === "" ? null : Number(value));
+                }}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="max-total" className="text-xs text-muted-foreground">Monto máximo (Gs)</Label>
+              <Input
+                id="max-total"
+                type="number"
+                min={0}
+                className="h-9"
+                value={filters.maxTotal ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateFilter("maxTotal", value === "" ? null : Number(value));
+                }}
+              />
+            </div>
           </div>
-        </div>
+        )}
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          disabled={loading}
+          noun="factura"
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       </CardHeader>
       <CardContent className="flex-1 overflow-auto">
         {renderContent()}

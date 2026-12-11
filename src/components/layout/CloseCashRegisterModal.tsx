@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useState } from 'react';
 import { formatNumberWithDots } from '@/lib/utils';
+import { PAYMENT_METHOD_LABELS } from '@/lib/constants/payment-methods';
 import {
   Dialog,
   DialogContent,
@@ -20,18 +21,7 @@ interface CloseCashRegisterModalProps {
 
 export default function CloseCashRegisterModal({ open, onOpenChange, onSubmit, loading }: CloseCashRegisterModalProps) {
   // store numeric values per payment method (as strings for controlled inputs)
-  const paymentMethods = [
-    { key: 'cash', label: 'Efectivo' },
-    { key: 'debitCard', label: 'Tarjeta débito' },
-    { key: 'creditCard', label: 'Tarjeta crédito' },
-    { key: 'tigoMoney', label: 'Tigo Money' },
-    { key: 'personalPay', label: 'Personal Pay' },
-    { key: 'bankTransfer', label: 'Transferencia bancaria' },
-    { key: 'qrPayment', label: 'Pago QR' },
-    { key: 'crypto', label: 'Cripto' },
-    { key: 'cheque', label: 'Cheque' },
-    { key: 'other', label: 'Otro' },
-  ];
+  const paymentMethods = Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => ({ key, label }));
 
   const initialAmounts: Record<string, string> = {};
   paymentMethods.forEach(m => (initialAmounts[m.key] = ''));

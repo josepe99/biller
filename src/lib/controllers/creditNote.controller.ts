@@ -6,6 +6,10 @@ export class CreditNoteController extends BaseController<CreditNoteDatasource> {
     super(creditNoteDatasource);
   }
 
+  async getPageDetailed(params?: { page?: number; pageSize?: number }) {
+    return this.datasource.getPageDetailed(params);
+  }
+
   async getAllDetailed(limit = 50, offset = 0) {
     return this.datasource.getAllDetailed(limit, offset);
   }

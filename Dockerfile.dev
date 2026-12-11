@@ -1,7 +1,7 @@
 # Development image. The source code is NOT baked in for day-to-day work: docker-compose.dev.yml
 # bind-mounts the repo at /app so edits hot-reload. The image only provides Node + the initial
 # node_modules (copied into the named volume the first time it is created).
-FROM node:22-alpine
+FROM node:24-alpine
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \

@@ -1,73 +1,94 @@
 import { ArrowLeft, ArrowRight, History, Receipt, User } from 'lucide-react';
-import { CardHeader, CardTitle } from '@/components/ui/card';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { formatLongDateTime } from '@/lib/utils/date-format';
 import React from 'react';
 
 interface BillingHeaderProps {
-  invoiceHistory: any[];
-  currentHistoryIndex: number;
-  showPreviousInvoice: () => void;
-  showNextInvoice: () => void;
-  setCurrentHistoryIndex: (idx: number) => void;
-  setIsHistoryModalOpen: (open: boolean) => void;
+  /** true while browsing a processed invoice (read-only) */
+  isViewing: boolean;
+  /** an older invoice exists (always true from the current sale until we know better) */
+  canGoPrevious: boolean;
+  /** a newer invoice exists */
+  canGoNext: boolean;
+  navLoading: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+  onCurrent: () => void;
   displayData: any;
 }
 
+/** Compact one-line header: invoice info on the left, navigation on the right. */
 export function BillingHeader({
-  invoiceHistory,
-  currentHistoryIndex,
-  showPreviousInvoice,
-  showNextInvoice,
-  setCurrentHistoryIndex,
-  setIsHistoryModalOpen,
+  isViewing,
+  canGoPrevious,
+  canGoNext,
+  navLoading,
+  onPrevious,
+  onNext,
+  onCurrent,
   displayData,
 }: BillingHeaderProps) {
   return (
-    <CardHeader>
-      <div className="flex flex-wrap justify-between items-center gap-2">
-        <CardTitle className="text-orange-500">Facturación</CardTitle>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-          {invoiceHistory.length > 0 && currentHistoryIndex < invoiceHistory.length - 1 && (
-            <Button variant="outline" size="sm" onClick={showPreviousInvoice} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
-              <ArrowLeft className="h-4 w-4 mr-1" />Anterior
-            </Button>
-          )}
-          {invoiceHistory.length > 0 && currentHistoryIndex !== -1 && (
-            <Button variant="outline" size="sm" onClick={() => setCurrentHistoryIndex(-1)} className="text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300">
-              Actual
-            </Button>
-          )}
-          {invoiceHistory.length > 0 && currentHistoryIndex > 0 && (
-            <Button variant="outline" size="sm" onClick={showNextInvoice} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
-              Siguiente <ArrowRight className="h-4 w-4 ml-1" />
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setIsHistoryModalOpen(true)} className="text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <History className="h-4 w-4 mr-1" />Historial
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <div className="flex items-center gap-1">
-            <Receipt className="h-4 w-4" />
-            <span>Factura: {displayData.invoiceNumber}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <User className="h-4 w-4" />
-            <span>Cajero: {displayData.cashier}</span>
-          </div>
-          {!displayData.isCurrentSale && displayData.date && (
-            <div className="flex items-center gap-1">
-              <span>Fecha: {new Date(displayData.date).toLocaleDateString('es-PY')}</span>
-            </div>
-          )}
-        </div>
-        {!displayData.isCurrentSale && (
-          <Badge variant="secondary" className="w-fit">Visualizando factura anterior</Badge>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-3 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="flex items-center gap-1 font-semibold">
+          <Receipt className="h-4 w-4 text-orange-500" />
+          <span className="font-mono">{displayData.invoiceNumber || '—'}</span>
+        </span>
+        <span className="flex items-center gap-1 text-muted-foreground">
+          <User className="h-4 w-4" />
+          {displayData.cashier}
+        </span>
+        {!displayData.isCurrentSale && displayData.date && (
+          <span className="text-muted-foreground">
+            {formatLongDateTime(displayData.date)}
+          </span>
         )}
       </div>
-    </CardHeader>
+
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
+          onClick={onPrevious}
+          disabled={!canGoPrevious || navLoading}
+          title="Factura anterior"
+        >
+          <ArrowLeft className="h-4 w-4 sm:mr-1" />
+          <span className="hidden sm:inline">Anterior</span>
+        </Button>
+        {isViewing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-green-600 hover:text-green-700 dark:text-green-400"
+            onClick={onCurrent}
+            disabled={navLoading}
+            title="Volver a la venta actual"
+          >
+            Actual
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
+          onClick={onNext}
+          disabled={!isViewing || !canGoNext || navLoading}
+          title="Factura siguiente"
+        >
+          <span className="hidden sm:inline">Siguiente</span>
+          <ArrowRight className="h-4 w-4 sm:ml-1" />
+        </Button>
+        <Button asChild variant="ghost" size="sm" className="h-8 px-2" title="Historial de ventas">
+          <Link href="/history">
+            <History className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">Historial</span>
+          </Link>
+        </Button>
+      </div>
+    </div>
   );
 }

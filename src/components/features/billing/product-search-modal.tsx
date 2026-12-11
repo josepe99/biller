@@ -4,6 +4,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow
 } from '@/components/ui/table'
 import {
@@ -15,7 +17,8 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 // import { sampleProducts } from '@/lib/data/sample-data'
-import { getProductsAction, searchProductsAction } from '@/lib/actions/productActions'
+import { getProductsPageAction } from '@/lib/actions/productActions'
+import { TablePagination } from '@/components/ui/table-pagination'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { useState, useEffect, useRef } from 'react'
 import { ScanButton } from '@/components/ui/barcode-scanner'
@@ -40,26 +43,31 @@ export default function ProductSearchModal({
 }: ProductSearchModalProps) {
   const [modalSearchTerm, setModalSearchTerm] = useState('')
   const [filteredModalProducts, setFilteredModalProducts] = useState<Product[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [totalCount, setTotalCount] = useState(0)
+  const [loading, setLoading] = useState(false)
   const modalSearchDebounceRef = useRef<NodeJS.Timeout | null>(null)
+  const latestRequest = useRef(0)
 
-  useEffect(() => {
-    async function fetchProducts() {
-      const products = await getProductsAction(30)
-      setFilteredModalProducts(products)
+  // One page of results (empty term = first products by name), straight from the database
+  const filterProductsForModal = async (term: string, nextPage = 1, nextPageSize = pageSize) => {
+    const id = ++latestRequest.current
+    setLoading(true)
+    try {
+      const result = await getProductsPageAction({
+        search: term.trim(),
+        page: nextPage,
+        pageSize: nextPageSize
+      })
+      if (id !== latestRequest.current) return
+      setFilteredModalProducts(result.items as Product[])
+      setTotalCount(result.totalCount)
+      setPage(result.page)
+      setPageSize(result.pageSize)
+    } finally {
+      if (id === latestRequest.current) setLoading(false)
     }
-    fetchProducts()
-  }, [])
-
-  // Function to filter products for the modal usando el action real
-  const filterProductsForModal = async (term: string) => {
-    const searchTerm = term.trim()
-    if (!searchTerm) {
-      const products = await getProductsAction(30)
-      setFilteredModalProducts(products)
-      return
-    }
-    const results = await searchProductsAction(searchTerm)
-    setFilteredModalProducts(results)
   }
 
   // Effect to debounce modal search input
@@ -96,40 +104,57 @@ export default function ProductSearchModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Buscar y Seleccionar Producto</DialogTitle>
           <DialogDescription>
             Ingresa el nombre o código del producto para buscar.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4 py-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="flex items-center gap-2">
             <Input
+              autoFocus
               placeholder="Buscar por nombre o código..."
               value={modalSearchTerm}
               onChange={(e) => setModalSearchTerm(e.target.value)}
-              className="w-full"
+              className="h-11 w-full text-base"
             />
-            <ScanButton onScan={setModalSearchTerm} />
+            <ScanButton onScan={setModalSearchTerm} className="h-11 w-11 p-0" />
           </div>
-          <div className="max-h-[300px] overflow-y-auto border rounded-md">
-            {filteredModalProducts.length === 0 && modalSearchTerm.length > 0 ? (
-              <p className="text-center text-muted-foreground py-4">No se encontraron productos.</p>
-            ) : filteredModalProducts.length === 0 && modalSearchTerm.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">Escribe para buscar productos.</p>
+          <div className="h-[50dvh] min-h-[260px] overflow-y-auto rounded-md border">
+            {filteredModalProducts.length === 0 && !loading ? (
+              <p className="py-8 text-center text-muted-foreground">
+                {modalSearchTerm.length > 0 ? 'No se encontraron productos.' : 'Escribe para buscar productos.'}
+              </p>
             ) : (
               <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="sticky top-0 bg-card">Producto</TableHead>
+                    <TableHead className="sticky top-0 hidden bg-card text-center sm:table-cell">Stock</TableHead>
+                    <TableHead className="sticky top-0 bg-card text-right">Precio</TableHead>
+                    <TableHead className="sticky top-0 hidden bg-card text-center sm:table-cell">IVA</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {filteredModalProducts.map((product) => (
-                    <TableRow 
-                      key={product.id} 
-                      className="cursor-pointer hover:bg-gray-50 dark:hover:bg-muted" 
+                    <TableRow
+                      key={product.id}
+                      className="cursor-pointer hover:bg-gray-50 dark:hover:bg-muted"
                       onClick={() => handleProductSelection(product)}
                     >
-                      <TableCell className="font-medium">{product.name}</TableCell>
-                      <TableCell className="text-right">{formatParaguayanCurrency(product.price)}</TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="py-3">
+                        <p className="text-base font-medium">{product.name}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{product.barcode}</p>
+                      </TableCell>
+                      <TableCell className="hidden text-center sm:table-cell">
+                        <Badge variant={product.stock <= 5 ? 'destructive' : 'secondary'}>{product.stock}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right text-base font-semibold tabular-nums">
+                        {formatParaguayanCurrency(product.price)}
+                      </TableCell>
+                      <TableCell className="hidden text-center sm:table-cell">
                         <Badge variant="outline">IVA {product.iva}%</Badge>
                       </TableCell>
                     </TableRow>
@@ -138,6 +163,16 @@ export default function ProductSearchModal({
               </Table>
             )}
           </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalCount={totalCount}
+            disabled={loading}
+            noun="producto"
+            pageSizeOptions={[10, 20, 50]}
+            onPageChange={(next) => filterProductsForModal(modalSearchTerm, next, pageSize)}
+            onPageSizeChange={(size) => filterProductsForModal(modalSearchTerm, 1, size)}
+          />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cerrar</Button>

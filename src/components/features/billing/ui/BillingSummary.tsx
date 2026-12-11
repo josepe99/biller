@@ -1,8 +1,10 @@
-import { Separator } from '@/components/ui/separator';
-import { Button } from '@/components/ui/button';
-import { X } from 'lucide-react';
 import React from 'react';
-import { CustomerInfo } from './CustomerInfo';
+import { Mail } from 'lucide-react';
+import { useInvoiceEmailConfigured } from '@/hooks/billing/useInvoiceEmail';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { getSaleStatusLabel } from '@/lib/constants/status-labels';
+import { CustomerInfo, SelectedCustomer } from './CustomerInfo';
 import { PaymentMethodsDialog } from './PaymentMethodsDialog';
 
 interface BillingSummaryProps {
@@ -24,6 +26,19 @@ interface BillingSummaryProps {
   formatParaguayanCurrency: (n: number) => string;
 }
 
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="truncate text-sm font-medium tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+/**
+ * Right-hand panel. Editing a sale and browsing a processed invoice use the SAME layout
+ * (customer block, 2x2 figures, total, action button); the processed one just isn't interactive.
+ */
 export function BillingSummary({
   displayData,
   cart,
@@ -35,62 +50,78 @@ export function BillingSummary({
   handleCustomerRucChange,
   isPaymentModalOpen,
   setIsPaymentModalOpen,
-  isCancelModalOpen,
-  setIsCancelModalOpen,
   handleConfirmPayment,
-  handleConfirmCancel,
   currentInvoiceNumber,
   formatParaguayanCurrency,
 }: BillingSummaryProps) {
   const hasOpenCashRegister = displayData.hasOpenCashRegister ?? true;
+  const isCurrent = displayData.isCurrentSale;
+
+  // The "sent by email" notice only shows when the mailbox is configured in the database
+  const emailConfigured = useInvoiceEmailConfigured();
+
+  // Figures: live cart when editing, or derived from the processed invoice's lines
+  const lines: any[] = isCurrent ? cart : displayData.items ?? [];
+  const lineTotal = (item: any) =>
+    isCurrent ? item.lineTotalWithIVA : (item.unitPriceWithIVA ?? item.unitPrice ?? 0) * (item.quantity ?? 0);
+  // Editing: Subtotal is at list prices and Descuento the savings, so Subtotal - Descuento = Total
+  const discountSavings = isCurrent ? lines.reduce((s, i) => s + (i.lineDiscountAmount ?? 0), 0) : 0;
+  const subtotal = lines.reduce((sum, item) => sum + lineTotal(item), 0) + discountSavings;
+  const iva5 = isCurrent
+    ? iva5PercentAmount
+    : lines.filter((i) => i.ivaType === 'IVA 5%').reduce((s, i) => s + lineTotal(i) / 21, 0);
+  const iva10 = isCurrent
+    ? iva10PercentAmount
+    : lines.filter((i) => i.ivaType !== 'IVA 5%').reduce((s, i) => s + lineTotal(i) / 11, 0);
+  const discount = isCurrent ? discountSavings : displayData.discount ?? 0;
+
   return (
-    <div className="flex-grow flex flex-col justify-between">
-      <div className="space-y-2 text-lg">
-        {displayData.isCurrentSale && (
-          <CustomerInfo customerRuc={customerRuc} customerInfo={customerInfo} handleCustomerRucChange={handleCustomerRucChange} />
-        )}
-        {displayData.isCurrentSale ? (
-          <>
-            <div className="flex justify-between">
-              <span>Subtotal:</span>
-              <span className="font-medium">{formatParaguayanCurrency(cart.reduce((sum, item) => sum + item.lineTotalWithIVA, 0))}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Descuento:</span>
-              <span className="font-medium">Gs 0</span>
-            </div>
-            <div className="flex justify-between">
-              <span>IVA 5%:</span>
-              <span className="font-medium">{formatParaguayanCurrency(iva5PercentAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>IVA 10%:</span>
-              <span className="font-medium">{formatParaguayanCurrency(iva10PercentAmount)}</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="text-center text-muted-foreground mb-4">
-              <p>Factura procesada</p>
-              <p className="text-sm">{displayData.date && new Date(displayData.date).toLocaleString('es-PY')}</p>
-            </div>
-            {displayData.customerRuc && (
-              <div className="mb-4 p-3 border rounded-lg bg-blue-50 dark:bg-blue-500/10">
-                <h4 className="text-sm font-medium text-blue-700 dark:text-blue-300 mb-1">Cliente</h4>
-                <p className="text-sm font-medium">{displayData.customerName}</p>
-                <p className="text-xs text-blue-600 dark:text-blue-400">RUC: {displayData.customerRuc}</p>
-              </div>
-            )}
-          </>
-        )}
-        <Separator className="my-2" />
-        <div className="flex justify-between text-2xl font-bold text-orange-500 pt-2">
-          <span>Total:</span>
-          <span>{formatParaguayanCurrency(displayData.total)}</span>
+    <div className="flex flex-1 flex-col gap-3 p-3">
+      {isCurrent ? (
+        <CustomerInfo
+          customerRuc={customerRuc}
+          customerInfo={customerInfo}
+          handleCustomerRucChange={handleCustomerRucChange}
+        />
+      ) : displayData.customerName || displayData.customerRuc ? (
+        // Same big customer block as the editable view, without Cambiar / Quitar
+        <SelectedCustomer name={displayData.customerName || 'Sin nombre'} ruc={displayData.customerRuc} />
+      ) : (
+        <div>
+          <label className="text-xs text-muted-foreground">Cliente · RUC (opcional)</label>
+          <div className="mt-1 flex items-center gap-2">
+            <Input placeholder="Sin cliente" disabled className="flex-1 text-sm" />
+            <Button type="button" disabled className="flex h-9 w-9 items-center justify-center">+</Button>
+          </div>
         </div>
+      )}
+
+      {isCurrent && emailConfigured && customerInfo?.email && (
+        <p className="flex items-start gap-1.5 rounded-md bg-blue-50 px-2 py-1.5 text-xs text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            La factura será enviada por correo a{' '}
+            <span className="break-all font-medium">{customerInfo.email}</span>
+          </span>
+        </p>
+      )}
+
+      <div className={`grid grid-cols-2 gap-x-3 gap-y-2 ${isCurrent && emailConfigured && customerInfo?.email ? '' : 'border-t pt-3'}`}>
+        <Figure label="Subtotal" value={formatParaguayanCurrency(subtotal)} />
+        <Figure label="Descuento" value={discount ? formatParaguayanCurrency(discount) : 'Gs 0'} />
+        <Figure label="IVA 5%" value={formatParaguayanCurrency(iva5)} />
+        <Figure label="IVA 10%" value={formatParaguayanCurrency(iva10)} />
       </div>
-      {displayData.isCurrentSale && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+
+      {/* Total + action, always at the bottom of the panel (and sticky on small screens) */}
+      <div className="sticky bottom-0 mt-auto space-y-2 border-t bg-card pt-3">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm text-muted-foreground">Total</span>
+          <span className="text-3xl font-bold tabular-nums text-orange-500">
+            {formatParaguayanCurrency(displayData.total)}
+          </span>
+        </div>
+        {isCurrent ? (
           <PaymentMethodsDialog
             open={isPaymentModalOpen}
             setOpen={setIsPaymentModalOpen}
@@ -103,8 +134,13 @@ export function BillingSummary({
             checkoutClosed={typeof displayData.checkoutClosed !== 'undefined' ? displayData.checkoutClosed : false}
             cashRegisterOpen={hasOpenCashRegister}
           />
-        </div>
-      )}
+        ) : (
+          // Same size/position as "Cobrar"; shows the invoice status instead
+          <Button variant="outline" disabled className="h-12 w-full text-base">
+            {getSaleStatusLabel(displayData.status)}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

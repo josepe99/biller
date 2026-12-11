@@ -1,12 +1,30 @@
 import { CashRegister, Checkout } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination';
 
 export class CashRegisterDatasource {
-  async getAll(): Promise<(CashRegister & { checkout: Checkout })[]> {
+  /** Latest cash registers first. Bounded + sorted by an indexed column so it stays fast as history grows. */
+  async getAll(limit = 200): Promise<(CashRegister & { checkout: Checkout })[]> {
     return prisma.cashRegister.findMany({
       include: { checkout: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { openedAt: 'desc' },
+      take: limit,
     });
+  }
+
+  /** One page of the open/close history, newest first, with the total for the pager. */
+  async getPage(params: PaginationParams = {}): Promise<Paginated<CashRegister & { checkout: Checkout }>> {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const [items, totalCount] = await Promise.all([
+      prisma.cashRegister.findMany({
+        include: { checkout: true },
+        orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+      prisma.cashRegister.count(),
+    ]);
+    return buildPage(items, totalCount, page, pageSize);
   }
 
   async getById(id: string): Promise<CashRegister | null> {

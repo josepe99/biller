@@ -187,14 +187,19 @@ model Sale {
   saleItems    SaleItem[]
   transactions Transaction[]
   creditNotes  CreditNote[]
+
+  @@index([userId, createdAt]) // history modal: a user's latest sales
+  @@index([createdAt])
 }
 
 // Sale item model for individual items in a sale
 model SaleItem {
   id        String    @id @default(auto()) @map("_id") @db.ObjectId
   quantity  Int
-  unitPrice Float
+  unitPrice Float // price actually charged per unit (after discount)
   total     Float
+  listPrice       Float? // price before the product discount (null on old sales)
+  discountPercent Int? // product discount applied, % (null/0 = none)
   productId String    @db.ObjectId
   saleId    String    @db.ObjectId
   createdAt DateTime  @default(now())

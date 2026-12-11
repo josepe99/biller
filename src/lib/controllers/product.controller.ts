@@ -20,6 +20,10 @@ export class ProductController {
   }
 
 
+  async getProductsPage(params?: Parameters<ProductDatasource['getProductsPage']>[0]) {
+    return await this.productDatasource.getProductsPage(params);
+  }
+
   async getAllProducts(limit?: number) {
     return await this.productDatasource.getAllProducts(limit);
   }

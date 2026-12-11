@@ -1,15 +1,7 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Trash2 } from 'lucide-react';
+import { ScanLine, Trash2 } from 'lucide-react';
 import React from 'react';
 
 const formatPYG = (value: number) => {
@@ -21,6 +13,75 @@ const formatPYG = (value: number) => {
   });
 };
 
+const MAX_QUANTITY = 99999;
+
+/**
+ * [-] [ input ] [+]. The input can be typed freely (it may be empty while typing without
+ * removing the item); valid numbers apply immediately, an empty/invalid value reverts on blur.
+ * Minimum is 1: use the trash button to remove a line.
+ */
+function QuantityStepper({
+  value,
+  onChange,
+  readOnly = false,
+}: {
+  value: number;
+  onChange: (q: number) => void;
+  /** Same look as the editable control, but not interactive (processed invoices). */
+  readOnly?: boolean;
+}) {
+  const current = Number.isFinite(value) ? value : 1;
+  const [draft, setDraft] = React.useState<string | null>(null);
+
+  const commit = (q: number) => onChange(Math.min(MAX_QUANTITY, Math.max(1, q)));
+
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="h-8 w-8 shrink-0 text-base"
+        onClick={() => { setDraft(null); commit(current - 1); }}
+        disabled={readOnly || current <= 1}
+        aria-label="Disminuir cantidad"
+      >
+        −
+      </Button>
+      <Input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={draft ?? String(current)}
+        readOnly={readOnly}
+        tabIndex={readOnly ? -1 : undefined}
+        onFocus={e => e.target.select()}
+        onChange={e => {
+          const digits = e.target.value.replace(/\D/g, '');
+          setDraft(digits);
+          const parsed = parseInt(digits, 10);
+          if (!isNaN(parsed) && parsed >= 1) commit(parsed);
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        className="h-8 w-14 px-1 text-center"
+        aria-label="Cantidad"
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="h-8 w-8 shrink-0 text-base"
+        onClick={() => { setDraft(null); commit(current + 1); }}
+        disabled={readOnly}
+        aria-label="Aumentar cantidad"
+      >
+        +
+      </Button>
+    </div>
+  );
+}
+
 interface BillingTableProps {
   items: any[];
   isCurrentSale: boolean;
@@ -29,6 +90,9 @@ interface BillingTableProps {
   handleRemoveItem: (id: string) => void;
 }
 
+const th = 'sticky top-0 z-10 bg-card px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground shadow-[inset_0_-1px_0_hsl(var(--border))]';
+
+/** Dense, borderless product list. The header stays visible while the rows scroll. */
 export function BillingTable({
   items,
   isCurrentSale,
@@ -36,67 +100,87 @@ export function BillingTable({
   handleQuantityChange,
   handleRemoveItem,
 }: BillingTableProps) {
+  if (items.length === 0) {
+    return (
+      <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
+        <ScanLine className="h-10 w-10 opacity-40" />
+        <p className="text-sm">
+          {isCurrentSale
+            ? 'Escanea o busca un producto para comenzar.'
+            : 'No hay artículos en esta factura.'}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-grow overflow-auto border rounded-lg">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[100px]">Código</TableHead>
-            <TableHead>Artículo</TableHead>
-            <TableHead className="w-[120px] text-right">Importe</TableHead>
-            <TableHead className="w-[100px] text-center">IVA</TableHead>
-            <TableHead className="w-[120px] text-center">Cantidad</TableHead>
-            {isCurrentSale && <TableHead className="w-[60px] text-center">Acción</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={isCurrentSale ? 6 : 5} className="text-center text-muted-foreground py-8">
-                {isCurrentSale ? 'No hay artículos en el carrito.' : 'No hay artículos en esta factura.'}
-              </TableCell>
-            </TableRow>
-          ) : (
-            items.map((item: any) => (
-              <TableRow key={item.id} className={lastAddedProductId === item.id ? 'bg-orange-50 dark:bg-orange-500/10 transition-colors duration-500' : ''}>
-                <TableCell className="font-mono text-sm">{item.barcode}</TableCell>
-                <TableCell className="font-medium">{item.name}</TableCell>
-                <TableCell className="text-right">{formatPYG(item.unitPriceWithIVA || item.unitPrice || 0)}</TableCell>
-                <TableCell className="text-center">
-                  <Badge variant={item.ivaType === 'IVA 10%' ? 'default' : 'secondary'} className="text-xs">
-                    {item.ivaType === 'IVA 10%' ? '10' : item.ivaType === 'IVA 5%' ? '5' : '10'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-center">
-                  {isCurrentSale ? (
-                    <div className="flex items-center justify-center gap-1">
-                      <Input
-                        type="number"
-                        value={isNaN(item.quantity) ? '' : item.quantity}
-                        onChange={e => handleQuantityChange(item.id, isNaN(parseInt(e.target.value))
-                          ? 0
-                          : parseInt(e.target.value))
-                        }
-                        className="w-20 text-center" min="0"
-                      />
-                      <span className="text-xs text-muted-foreground">{item.unity}</span>
-                    </div>
-                  ) : (
-                    <span className="font-medium">{item.quantity} <span className="text-xs text-muted-foreground">{item.unity}</span></span>
-                  )}
-                </TableCell>
-                {isCurrentSale && (
-                  <TableCell className="text-center">
-                    <Button variant="ghost" size="icon" onClick={() => handleRemoveItem(item.id)}>
-                      <Trash2 className="h-4 w-4 text-red-500" />
-                    </Button>
-                  </TableCell>
+    <div className="min-h-[220px] flex-1 overflow-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr>
+            <th className={`${th} hidden w-[110px] md:table-cell`}>Código</th>
+            <th className={th}>Artículo</th>
+            <th className={`${th} w-[120px] text-right`}>Importe</th>
+            <th className={`${th} hidden w-[56px] text-center sm:table-cell`}>IVA</th>
+            <th className={`${th} w-[150px] text-center`}>Cant.</th>
+            <th className={`${th} w-[48px]`} aria-label="Quitar" />
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {items.map((item: any) => (
+            <tr
+              key={item.id}
+              className={`transition-colors duration-500 ${
+                lastAddedProductId === item.id ? 'bg-orange-50 dark:bg-orange-500/10' : 'hover:bg-muted/40'
+              }`}
+            >
+              <td className="hidden px-3 py-1.5 font-mono text-xs text-muted-foreground md:table-cell">{item.barcode}</td>
+              <td className="px-3 py-1.5 font-medium">{item.name}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">
+                {item.discountPercent > 0 ? (
+                  // Discounted product: old price struck through, only the new price in red
+                  <div className="flex flex-col items-end leading-tight">
+                    <span className="text-xs text-muted-foreground line-through">{formatPYG(item.price)}</span>
+                    <span className="font-semibold text-red-600 dark:text-red-400">
+                      {formatPYG(item.unitPriceWithIVA)}
+                    </span>
+                  </div>
+                ) : (
+                  formatPYG(item.unitPriceWithIVA || item.unitPrice || 0)
                 )}
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+              </td>
+              <td className="hidden px-3 py-1.5 text-center sm:table-cell">
+                <Badge variant={item.ivaType === 'IVA 5%' || item.iva === 5 ? 'secondary' : 'default'} className="px-1.5 text-xs">
+                  {item.ivaType === 'IVA 5%' || item.iva === 5 ? '5' : '10'}
+                </Badge>
+              </td>
+              <td className="px-3 py-1.5 text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <QuantityStepper
+                    value={item.quantity}
+                    readOnly={!isCurrentSale}
+                    onChange={(q) => handleQuantityChange(item.id, q)}
+                  />
+                  <span className="hidden text-xs text-muted-foreground xl:inline">{item.unity}</span>
+                </div>
+              </td>
+              <td className="px-1 py-1.5 text-center">
+                {/* Kept (hidden) when viewing a processed invoice so the columns don't shift */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-8 w-8 ${isCurrentSale ? '' : 'invisible'}`}
+                  onClick={() => handleRemoveItem(item.id)}
+                  aria-label="Quitar artículo"
+                  tabIndex={isCurrentSale ? undefined : -1}
+                >
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

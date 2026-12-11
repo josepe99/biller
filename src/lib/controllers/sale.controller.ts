@@ -45,6 +45,29 @@ export class SaleController extends BaseController<SaleDatasource> {
     return this.datasource.getInvoiceCashiers()
   }
 
+  async getHistoryPage(...args: Parameters<SaleDatasource['getHistoryPage']>) {
+    return this.datasource.getHistoryPage(...args)
+  }
+
+  async getLatestSaleNumber(userId: string) {
+    return this.datasource.getLatestSaleNumber(userId)
+  }
+
+  async getNeighbors(
+    current: { id: string; createdAt: Date },
+    filter: { userId?: string; dateFrom?: Date; dateTo?: Date } = {}
+  ) {
+    return this.datasource.getNeighbors(current, filter)
+  }
+
+  async getSalesHistorySummary(userId: string, limit = 50) {
+    return this.datasource.getSalesHistorySummary(userId, limit)
+  }
+
+  async searchSalesSummary(query: string, limit = 50) {
+    return this.datasource.searchSalesSummary(query, limit)
+  }
+
   async searchSales(query: string, limit = 20) {
     return this.datasource.searchSales(query, limit)
   }

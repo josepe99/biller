@@ -1,6 +1,7 @@
 import { BaseDatasource } from './base.datasource';
 import { prisma } from '@/lib/prisma';
 import { CreditNoteStatus } from '@prisma/client';
+import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
 
 interface CreditNoteItemInput {
   saleItemId?: string;
@@ -46,6 +47,27 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
         },
       },
     });
+  }
+
+  /** One page of credit notes (newest first) with the total count for the pager. */
+  async getPageDetailed(params: PaginationParams = {}) {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const where = { deletedAt: null };
+    const [items, totalCount] = await Promise.all([
+      prisma.creditNote.findMany({
+        where,
+        orderBy: [{ issuedAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take,
+        include: {
+          sale: { include: { customer: true } },
+          issuedBy: true,
+          items: { include: { product: true, saleItem: true } },
+        },
+      }),
+      prisma.creditNote.count({ where }),
+    ]);
+    return buildPage(items, totalCount, page, pageSize);
   }
 
   async getByIdDetailed(id: string) {

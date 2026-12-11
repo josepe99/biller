@@ -5,6 +5,10 @@ import {
   UpdateSettingsData
 } from '@/lib/datasources/settings.datasource';
 import { settingsController } from '@/lib/controllers/settings.controller';
+import { restoreSecrets, sanitizeSettingRow } from '@/lib/utils/secrets';
+
+// Credentials stored in settings (mailbox password, POS private key…) are masked in every
+// response, and masked values coming back on save keep the stored secret.
 
 /**
  * Get all settings
@@ -12,7 +16,7 @@ import { settingsController } from '@/lib/controllers/settings.controller';
 export async function getSettingsAction() {
   try {
     const result = await settingsController.getAll();
-    return Array.isArray(result) ? result : [];
+    return Array.isArray(result) ? result.map((row) => sanitizeSettingRow(row)) : [];
   } catch (error) {
     console.error('Error in getSettingsAction:', error);
     return [];
@@ -25,7 +29,7 @@ export async function getSettingsAction() {
 export async function getSettingsByIdAction(id: string) {
   try {
     const result = await settingsController.getById(id);
-    return result;
+    return sanitizeSettingRow(result);
   } catch (error) {
     console.error('Error in getSettingsByIdAction:', error);
     return null;
@@ -39,7 +43,9 @@ export async function getSettingsByNameAction(name: string) {
   
   try {
     const result = await settingsController.getByName(name);
-    return result;
+    return Array.isArray(result)
+      ? result.map((row) => sanitizeSettingRow(row))
+      : sanitizeSettingRow(result);
   } catch (error) {
     return null;
   }
@@ -51,7 +57,7 @@ export async function getSettingsByNameAction(name: string) {
 export async function createSettingsAction(data: CreateSettingsData) {
   try {
     const result = await settingsController.create(data);
-    return result;
+    return sanitizeSettingRow(result);
   } catch (error) {
     console.error('Error in createSettingsAction:', error);
     return null;
@@ -63,8 +69,13 @@ export async function createSettingsAction(data: CreateSettingsData) {
  */
 export async function updateSettingsAction(id: string, data: UpdateSettingsData) {
   try {
-    const result = await settingsController.update(id, data);
-    return result;
+    let payload = data;
+    if (data.values !== undefined) {
+      const existing = await settingsController.getById(id);
+      payload = { ...data, values: restoreSecrets(existing?.values, data.values) };
+    }
+    const result = await settingsController.update(id, payload);
+    return sanitizeSettingRow(result);
   } catch (error) {
     console.error('Error in updateSettingsAction:', error);
     return null;
@@ -92,9 +103,11 @@ export async function updateSettingsByNameAction(name: string, values: any) {
       return null;
     }
 
-    // Update using the ID
-    const result = await settingsController.update(settings.id, { values });
-    return result;
+    // Update using the ID (keeping stored secrets when the masked value is sent back)
+    const result = await settingsController.update(settings.id, {
+      values: restoreSecrets(settings.values, values),
+    });
+    return sanitizeSettingRow(result);
   } catch (error) {
     console.error('Error in updateSettingsByNameAction:', error);
     return null;

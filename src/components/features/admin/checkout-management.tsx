@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ChevronLeft } from 'lucide-react'
 import { getAllCheckouts, getCheckoutList } from '@/lib/actions/checkoutActions'
 import Link from 'next/link'
+import { TablePagination, useClientPagination } from '@/components/ui/table-pagination'
 
 
 export default function CheckoutManagement() {
@@ -20,6 +21,7 @@ export default function CheckoutManagement() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+  const { pageItems: pagedCheckouts, paginationProps } = useClientPagination(checkouts)
 
   useEffect(() => {
     setLoading(true)
@@ -65,7 +67,7 @@ export default function CheckoutManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {checkouts.map(c => (
+              {pagedCheckouts.map(c => (
                 <TableRow
                   key={c.id}
                   className="cursor-pointer"
@@ -83,6 +85,9 @@ export default function CheckoutManagement() {
           </Table>
         ) : (
           <div className="text-sm text-muted-foreground">No tienes permiso para ver las cajas.</div>
+        )}
+        {!loading && canRead && checkouts.length > 0 && (
+          <TablePagination {...paginationProps} noun="caja" />
         )}
       </CardContent>
     </Card>

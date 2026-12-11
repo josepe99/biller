@@ -9,6 +9,11 @@ export async function getCreditNotesAction(limit = 50, offset = 0) {
   return creditNoteController.getAllDetailed(limit, offset);
 }
 
+/** Paginated credit notes: `{ items, totalCount, page, pageSize, totalPages }`. */
+export async function getCreditNotesPageAction(params: { page?: number; pageSize?: number } = {}) {
+  return creditNoteController.getPageDetailed(params);
+}
+
 export async function getCreditNoteByIdAction(id: string) {
   return creditNoteController.getByIdDetailed(id);
 }

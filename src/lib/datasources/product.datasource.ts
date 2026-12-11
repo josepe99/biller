@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
+import { buildPage, normalizePagination, type PaginationParams } from '../utils/pagination';
 
 export class ProductDatasource {
     /**
@@ -68,6 +70,68 @@ export class ProductDatasource {
       discount: (product as any).discount || 0,
       unity: (product as any).unity || 'UN',
     }));
+  }
+
+  /**
+   * One page of products for the inventory screen. Filters run in the database so the
+   * pager reflects the filtered total: `search` (name / barcode), `category` (name,
+   * "Sin categoría" = no category) and `stock` ('low' = stock <= threshold, 'ok' = above it).
+   */
+  async getProductsPage(
+    params: PaginationParams & {
+      search?: string;
+      category?: string;
+      stock?: 'low' | 'ok';
+      lowStockThreshold?: number;
+    } = {},
+  ) {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const threshold = params.lowStockThreshold ?? 5;
+    const search = params.search?.trim();
+
+    const and: Prisma.ProductWhereInput[] = [];
+    if (search) {
+      and.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { barcode: { contains: search, mode: 'insensitive' } },
+        ],
+      });
+    }
+    if (params.category) {
+      and.push(
+        params.category === 'Sin categoría'
+          ? { categoryId: null }
+          : { category: { is: { name: params.category } } },
+      );
+    }
+    if (params.stock === 'low') and.push({ stock: { lte: threshold } });
+    if (params.stock === 'ok') and.push({ stock: { gt: threshold } });
+    const where: Prisma.ProductWhereInput = and.length ? { AND: and } : {};
+
+    const [products, totalCount] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: { category: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    const items = products.map(product => ({
+      id: product.id,
+      barcode: product.barcode || '',
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
+      category: product.category?.name || 'Sin categoría',
+      iva: (product as any).iva || 10,
+      discount: (product as any).discount || 0,
+      unity: (product as any).unity || 'UN',
+    }));
+    return buildPage(items, totalCount, page, pageSize);
   }
 
   async getProductById(id: string) {

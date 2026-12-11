@@ -31,11 +31,11 @@ export function UserDeleteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Confirmar Eliminación</DialogTitle>
+          <DialogTitle>Desactivar usuario</DialogTitle>
           <DialogDescription>
             {user
-              ? `¿Estás seguro de que deseas eliminar al usuario "${user.name}"? Esta acción no se puede deshacer.`
-              : "¿Estás seguro de que deseas eliminar este usuario?"}
+              ? `¿Desactivar a "${user.name}"? No podrá iniciar sesión, pero su historial se conserva y podrás reactivarlo desde la pestaña Inactivos.`
+              : "¿Desactivar este usuario?"}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -51,7 +51,7 @@ export function UserDeleteDialog({
             className="bg-red-500 hover:bg-red-600"
             disabled={isDeleting}
           >
-            {isDeleting ? "Eliminando..." : "Eliminar"}
+            {isDeleting ? "Desactivando..." : "Desactivar"}
           </Button>
         </DialogFooter>
       </DialogContent>

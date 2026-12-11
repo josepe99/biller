@@ -13,6 +13,20 @@ export async function getProductsAction(limit?: number) {
   }
 }
 
+export type ProductsPageParams = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  /** Category name; "Sin categoría" for products without one */
+  category?: string;
+  stock?: 'low' | 'ok';
+};
+
+/** Paginated + filtered products: `{ items, totalCount, page, pageSize, totalPages }`. */
+export async function getProductsPageAction(params: ProductsPageParams = {}) {
+  return await productController.getProductsPage(params);
+}
+
 export async function getProductByIdAction(id: string) {
   try {
     return productController.getProductById(id);

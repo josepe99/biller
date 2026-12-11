@@ -34,6 +34,10 @@ export type CartItem = Product & {
   subtotal: number;
   unitIVAAmount: number;
   lineIVAAmount: number;
+  /** Product discount (%) applied to this line, 0 when none */
+  discountPercent?: number;
+  /** Savings of the whole line: quantity * (list price - discounted price) */
+  lineDiscountAmount?: number;
 };
 
 // Tipos para autenticación

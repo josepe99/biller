@@ -10,7 +10,9 @@ export async function createUserAction(data: CreateUserData) {
 
 // READ ALL
 export async function getAllUsersAction(filters: UserFilters = {}) {
-  return await userController.getAll(filters)
+  const users = await userController.getAll(filters)
+  // Never send password hashes to the browser
+  return users.map(({ password: _password, ...safe }) => safe)
 }
 
 // READ BY ID

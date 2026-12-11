@@ -3,8 +3,12 @@
 import {
   addProductAction,
   editProductAction,
+  getProductByBarcodeAction,
+  getProductsPageAction,
   removeProductAction
 } from '@/lib/actions/productActions'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { DEFAULT_PAGE_SIZE, type Paginated } from '@/lib/utils/pagination'
 import {
   Card,
   CardContent,
@@ -19,12 +23,16 @@ import {
 } from './index'
 import { getCategoriesAction } from '@/lib/actions/categories'
 import { useAuth } from '@/components/auth/auth-provider'
-import { useState, useEffect } from 'react'
+import { PageHeader } from '@/components/layout/page-header'
+import { useState, useEffect, useRef } from 'react'
 import { Category } from '@prisma/client'
 import { Product } from '@/lib/types'
 
 interface InventoryModuleProps {
-  initialProducts: Product[]
+  /** Page loaded by the server for the current URL filters / ?page= / ?pageSize= */
+  initialPage: Paginated<Product>
+  /** Filters read from the URL by the server (search / category name / 'Bajo' | 'Suficiente' | 'Todos') */
+  initialFilters?: { search: string; category: string; stock: string }
   canCreate: boolean
   canRead: boolean
   canUpdate: boolean
@@ -32,26 +40,86 @@ interface InventoryModuleProps {
 }
 
 export default function InventoryModule({
-  initialProducts,
+  initialPage,
+  initialFilters,
   canCreate,
   canRead,
   canUpdate,
   canDelete
 }: InventoryModuleProps) {
   const { sessionId } = useAuth()
-  const [products, setProducts] = useState<Product[]>(initialProducts)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [filterCategory, setFilterCategory] = useState('Todas')
-  const [filterStock, setFilterStock] = useState('Todos')
+  const [products, setProducts] = useState<Product[]>(initialPage.items)
+  const [totalCount, setTotalCount] = useState(initialPage.totalCount)
+  const [page, setPage] = useState(initialPage.page)
+  const [pageSize, setPageSize] = useState(initialPage.pageSize || DEFAULT_PAGE_SIZE)
+  const [loading, setLoading] = useState(false)
+  // Bumped after create / edit / delete to reload the current page
+  const [reloadToken, setReloadToken] = useState(0)
+  // Filters live in the URL (?search=&category=&stock=low|ok) so a filtered view can be shared/bookmarked.
+  // The server reads them from the request and passes them in, so the first HTML is already filtered.
+  const [searchTerm, setSearchTerm] = useState(initialFilters?.search ?? '')
+  const [filterCategory, setFilterCategory] = useState(initialFilters?.category ?? 'Todas')
+  const [filterStock, setFilterStock] = useState(initialFilters?.stock ?? 'Todos')
   const [isProductModalOpen, setIsProductModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [productToDelete, setProductToDelete] = useState<Product | null>(null)
   const [categoriesData, setCategoriesData] = useState<Category[]>([])
 
+  // Search is applied after a short pause so typing doesn't fire a query per keystroke
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm)
   useEffect(() => {
-    setProducts(initialProducts)
-  }, [initialProducts])
+    const id = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300)
+    return () => clearTimeout(id)
+  }, [searchTerm])
+
+  // Load the requested page whenever a filter / page / page size changes (the first page
+  // comes from the server, so the very first run is skipped).
+  const skipFirstLoad = useRef(true)
+  const requestId = useRef(0)
+  useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false
+      return
+    }
+    if (!canRead) return
+    const id = ++requestId.current
+    setLoading(true)
+    getProductsPageAction({
+      page,
+      pageSize,
+      search: debouncedSearch,
+      category: filterCategory !== 'Todas' ? filterCategory : undefined,
+      stock: filterStock === 'Bajo' ? 'low' : filterStock === 'Suficiente' ? 'ok' : undefined
+    })
+      .then(result => {
+        if (id !== requestId.current) return // a newer request superseded this one
+        // Page no longer exists (e.g. the last row of the last page was deleted)
+        if (result.items.length === 0 && result.totalCount > 0 && page > result.totalPages) {
+          setPage(result.totalPages)
+          return
+        }
+        setProducts(result.items as Product[])
+        setTotalCount(result.totalCount)
+      })
+      .catch(error => console.error('Error loading products:', error))
+      .finally(() => {
+        if (id === requestId.current) setLoading(false)
+      })
+  }, [page, pageSize, debouncedSearch, filterCategory, filterStock, reloadToken, canRead])
+
+  const changeSearch = (term: string) => {
+    setSearchTerm(term)
+    setPage(1)
+  }
+  const changeCategory = (category: string) => {
+    setFilterCategory(category)
+    setPage(1)
+  }
+  const changeStock = (stock: string) => {
+    setFilterStock(stock)
+    setPage(1)
+  }
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -67,26 +135,41 @@ export default function InventoryModule({
     }
   }, [sessionId])
 
+  // Category filter options come from the categories table (products are paged, so the
+  // current page can't tell which categories exist). The URL's category is always kept in the list.
   const categories = Array.from(
-    new Set(
-      products.map(p =>
-        typeof p.category === 'string' ? p.category : 'Sin categoria'
-      )
-    )
+    new Set([
+      ...categoriesData.map(c => c.name),
+      ...(filterCategory !== 'Todas' ? [filterCategory] : [])
+    ])
   )
 
-  const filteredProducts = products.filter(product => {
-    const matchesSearch =
-      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.barcode.toString().includes(searchTerm.toLowerCase())
-    const matchesCategory =
-      filterCategory === 'Todas' || product.category === filterCategory
-    const matchesStock =
-      filterStock === 'Todos' ||
-      (filterStock === 'Bajo' && product.stock <= 5) ||
-      (filterStock === 'Suficiente' && product.stock > 5)
-    return matchesSearch && matchesCategory && matchesStock
-  })
+  // Keep the URL in sync with the filters (replace: typing doesn't pile up history entries)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const set = (key: string, value: string | null) =>
+      value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+    set('search', searchTerm.trim() || null)
+    set('category', filterCategory !== 'Todas' ? filterCategory : null)
+    set('stock', filterStock === 'Bajo' ? 'low' : filterStock === 'Suficiente' ? 'ok' : null)
+    set('page', page > 1 ? String(page) : null)
+    set('pageSize', pageSize !== DEFAULT_PAGE_SIZE ? String(pageSize) : null)
+    window.history.replaceState(window.history.state, '', url)
+  }, [searchTerm, filterCategory, filterStock, page, pageSize])
+
+  // A shared link may name a category that no longer exists: fall back to "all"
+  useEffect(() => {
+    if (
+      categoriesData.length > 0 &&
+      filterCategory !== 'Todas' &&
+      filterCategory !== 'Sin categoría' &&
+      !categoriesData.some(c => c.name === filterCategory)
+    ) {
+      setFilterCategory('Todas')
+    }
+  }, [categoriesData, filterCategory])
+
+  const filteredProducts = products
 
   const handleAddEditProduct = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -121,6 +204,8 @@ export default function InventoryModule({
           setProducts(prev =>
             prev.map(p => (p.id === editingProduct.id ? updatedProduct : p))
           )
+          // The edit may move the product out of the current filter / page
+          setReloadToken(token => token + 1)
         } else {
           alert('Error al actualizar producto')
           return
@@ -129,22 +214,14 @@ export default function InventoryModule({
         if (!canCreate) {
           return
         }
-        if (products.some(p => p.barcode === productData.barcode)) {
+        // The list is paged, so ask the server whether the barcode is taken
+        if (productData.barcode && (await getProductByBarcodeAction(productData.barcode))) {
           alert('Error: Ya existe un producto con este codigo de barras.')
           return
         }
         const newProduct = await addProductAction(productData)
         if (newProduct) {
-          setProducts(prev => [
-            ...prev,
-            {
-              ...newProduct,
-              discount:
-                (newProduct as any).discount !== undefined
-                  ? (newProduct as any).discount
-                  : 0
-            }
-          ])
+          setReloadToken(token => token + 1)
         } else {
           alert('Error al crear producto')
           return
@@ -166,7 +243,7 @@ export default function InventoryModule({
     try {
       const result = await removeProductAction(productToDelete.id)
       if (result.success) {
-        setProducts(prev => prev.filter(p => p.id !== productToDelete.id))
+        setReloadToken(token => token + 1)
         setIsDeleteModalOpen(false)
         setProductToDelete(null)
       } else {
@@ -206,39 +283,47 @@ export default function InventoryModule({
   }
 
   return (
-    <Card className="h-full flex flex-col overflow-hidden">
-      <CardHeader>
-        <CardTitle className="text-orange-500">Stock / Inventario</CardTitle>
-      </CardHeader>
-      <CardContent className="flex-grow flex flex-col p-4">
-        <ProductFilters
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader title="Inventario" subtitle={`${totalCount} producto${totalCount === 1 ? '' : 's'}`} />
+      <ProductFilters
           searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
+          setSearchTerm={changeSearch}
           filterCategory={filterCategory}
-          setFilterCategory={setFilterCategory}
+          setFilterCategory={changeCategory}
           filterStock={filterStock}
-          setFilterStock={setFilterStock}
-          categories={categories}
-          onAddProduct={canCreate ? handleAddProduct : undefined}
-          canCreate={canCreate}
-        />
+          setFilterStock={changeStock}
+        categories={categories}
+        onAddProduct={canCreate ? handleAddProduct : undefined}
+        canCreate={canCreate}
+      />
 
-        {canRead ? (
-          <div className="flex-grow mt-4 h-full">
-            <ProductTable
-              products={filteredProducts}
-              onEditProduct={canUpdate ? handleEditProduct : undefined}
-              onDeleteProduct={canDelete ? handleDeleteClick : undefined}
-              canUpdate={canUpdate}
-              canDelete={canDelete}
-            />
-          </div>
-        ) : (
-          <div className="text-center text-muted-foreground py-8">
-            No tienes permiso para ver productos.
-          </div>
-        )}
-      </CardContent>
+      {canRead ? (
+        <>
+          <ProductTable
+            products={filteredProducts}
+            onEditProduct={canUpdate ? handleEditProduct : undefined}
+            onDeleteProduct={canDelete ? handleDeleteClick : undefined}
+            canUpdate={canUpdate}
+            canDelete={canDelete}
+          />
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalCount={totalCount}
+            disabled={loading}
+            noun="producto"
+            onPageChange={setPage}
+            onPageSizeChange={size => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
+        </>
+      ) : (
+        <div className="py-8 text-center text-muted-foreground">
+          No tienes permiso para ver productos.
+        </div>
+      )}
 
       <ProductForm
         isOpen={isProductModalOpen}
@@ -253,6 +338,6 @@ export default function InventoryModule({
         product={productToDelete}
         onConfirm={handleDeleteProduct}
       />
-    </Card>
+    </div>
   )
 }

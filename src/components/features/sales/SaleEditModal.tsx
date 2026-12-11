@@ -1,5 +1,6 @@
 "use client";
 
+import { getSaleStatusLabel } from '@/lib/constants/status-labels';
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -99,10 +100,7 @@ export function SaleEditModal({ saleId, saleNumber, currentStatus, currentNotes,
                        currentStatus === 'REFUNDED' ? 'outline' : 'secondary'}
                 className="text-sm"
               >
-                {currentStatus === 'COMPLETED' ? 'Completada' :
-                 currentStatus === 'CANCELLED' ? 'Cancelada' :
-                 currentStatus === 'PENDING' ? 'Pendiente' :
-                 currentStatus === 'REFUNDED' ? 'Reembolsada' : currentStatus}
+                {getSaleStatusLabel(currentStatus)}
               </Badge>
             </CardContent>
           </Card>
@@ -117,7 +115,7 @@ export function SaleEditModal({ saleId, saleNumber, currentStatus, currentNotes,
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={currentStatus}>
-                    Mantener estado actual ({currentStatus === 'COMPLETED' ? 'Completada' : 'Pendiente'})
+                    Mantener estado actual ({getSaleStatusLabel(currentStatus)})
                   </SelectItem>
                   {currentStatus === 'COMPLETED' && (
                     <>

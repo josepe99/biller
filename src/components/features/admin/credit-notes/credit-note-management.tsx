@@ -1,5 +1,6 @@
 "use client";
 
+import { getCreditNoteStatusLabel } from "@/lib/constants/status-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -35,9 +36,12 @@ import {
   createCreditNoteAction,
   getCreditNoteByIdAction,
   getCreditNotesAction,
+  getCreditNotesPageAction,
   getSuggestedCreditNoteNumberAction,
   updateCreditNoteStatusAction,
 } from "@/lib/actions/creditNoteActions";
+import { TablePagination } from "@/components/ui/table-pagination";
+import { DEFAULT_PAGE_SIZE } from "@/lib/utils/pagination";
 import { getSaleBySaleNumber, searchSalesAction } from "@/lib/actions/saleActions";
 import { CreditNoteStatus } from "@prisma/client";
 import {
@@ -511,7 +515,7 @@ function CreditNoteDetailsDialog({ note, open, onOpenChange }: CreditNoteDetails
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Estado</p>
-              <Badge variant={statusBadgeVariant(note.status)}>{note.status}</Badge>
+              <Badge variant={statusBadgeVariant(note.status)}>{getCreditNoteStatusLabel(note.status)}</Badge>
             </div>
           </div>
           {note.reason && (
@@ -570,32 +574,52 @@ export default function CreditNoteManagement({ onBack, standalone = false }: Cre
   const [noteToCancel, setNoteToCancel] = useState<CreditNoteRecord | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (!canRead) {
-      setCreditNotes([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getCreditNotesAction(100, 0);
-      setCreditNotes(result ?? []);
-    } catch (err) {
-      console.error(err);
-      setError("No se pudieron cargar las notas de crédito.");
-      setCreditNotes([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [canRead]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [totalCount, setTotalCount] = useState(0);
 
+  const load = useCallback(
+    async (nextPage: number, nextPageSize: number) => {
+      if (!canRead) {
+        setCreditNotes([]);
+        setTotalCount(0);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        let result = await getCreditNotesPageAction({ page: nextPage, pageSize: nextPageSize });
+        // The page may no longer exist (e.g. the only row of the last page was removed)
+        if (result.items.length === 0 && result.totalCount > 0 && nextPage > result.totalPages) {
+          result = await getCreditNotesPageAction({ page: result.totalPages, pageSize: nextPageSize });
+        }
+        setCreditNotes(result.items as CreditNoteRecord[]);
+        setTotalCount(result.totalCount);
+        setPage(result.page);
+        setPageSize(result.pageSize);
+      } catch (err) {
+        console.error(err);
+        setError("No se pudieron cargar las notas de crédito.");
+        setCreditNotes([]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [canRead]
+  );
+
+  /** Reload the current page */
+  const refresh = useCallback(() => load(page, pageSize), [load, page, pageSize]);
+
+  // Initial load (and when permissions change); later page / size changes call `load` directly
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    load(1, DEFAULT_PAGE_SIZE);
+  }, [load]);
 
-  const handleCreated = (creditNote: CreditNoteRecord) => {
-    setCreditNotes((prev) => [creditNote, ...prev]);
+  const handleCreated = (_creditNote: CreditNoteRecord) => {
+    // New notes are listed first: go back to page 1 so the user sees it
+    load(1, pageSize);
   };
 
   const handleViewDetails = (note: CreditNoteRecord) => {
@@ -695,7 +719,7 @@ export default function CreditNoteManagement({ onBack, standalone = false }: Cre
                     <TableCell>{note.sale?.customer?.name ?? "Sin cliente"}</TableCell>
                     <TableCell className="font-semibold">{formatCurrency(note.total)}</TableCell>
                     <TableCell>
-                      <Badge variant={statusBadgeVariant(note.status)}>{note.status}</Badge>
+                      <Badge variant={statusBadgeVariant(note.status)}>{getCreditNoteStatusLabel(note.status)}</Badge>
                     </TableCell>
                     <TableCell>{note.issuedAt ? new Date(note.issuedAt).toLocaleString() : "-"}</TableCell>
                     <TableCell>
@@ -723,6 +747,18 @@ export default function CreditNoteManagement({ onBack, standalone = false }: Cre
               </TableBody>
             </Table>
           </div>
+        )}
+        {canRead && totalCount > 0 && (
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalCount={totalCount}
+            disabled={loading}
+            noun="nota de crédito"
+            nounPlural="notas de crédito"
+            onPageChange={(next) => load(next, pageSize)}
+            onPageSizeChange={(size) => load(1, size)}
+          />
         )}
         {error && <p className="mt-4 text-sm text-red-500">{error}</p>}
       </CardContent>

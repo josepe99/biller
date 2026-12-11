@@ -2,8 +2,8 @@
 
 import { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { getUserRoleLabel } from "@/lib/constants/status-labels";
 import { Button } from "@/components/ui/button";
-import { CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Edit, Trash2 } from "lucide-react";
+import { Edit, RotateCcw, UserX } from "lucide-react";
 
 import { UserListItem } from "@/components/features/admin/users/types";
 
@@ -24,10 +24,17 @@ interface UsersTableSectionProps {
   canRead: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  /** true when listing inactive (deactivated) users */
+  showInactive?: boolean;
   emptyState?: ReactNode;
   onEdit: (user: UserListItem) => void;
+  /** Deactivate (soft delete) */
   onDeleteRequest: (user: UserListItem) => void;
+  /** Reactivate an inactive user */
+  onRestore?: (user: UserListItem) => void;
 }
+
+const date = (d?: Date) => (d ? d.toLocaleDateString("es-PY") : "—");
 
 export function UsersTableSection({
   loading,
@@ -36,16 +43,20 @@ export function UsersTableSection({
   canRead,
   canUpdate,
   canDelete,
+  showInactive = false,
   emptyState,
   onEdit,
   onDeleteRequest,
+  onRestore,
 }: UsersTableSectionProps) {
+  const columns = 4;
+
   return (
-    <CardContent className="flex-grow overflow-auto border rounded-lg">
-      {error && <div className="text-red-500 mb-2">{error}</div>}
+    <div className="min-h-[200px] flex-1 overflow-auto rounded-lg border">
+      {error && <div className="p-3 text-sm text-red-500">{error}</div>}
       {loading ? (
-        <div className="space-y-2">
-          {[...Array(3)].map((_, index) => (
+        <div className="space-y-2 p-3">
+          {[...Array(5)].map((_, index) => (
             <div key={index} className="flex items-center gap-4">
               <Skeleton className="h-6 w-1/4" />
               <Skeleton className="h-6 w-1/3" />
@@ -58,51 +69,79 @@ export function UsersTableSection({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>ID</TableHead>
               <TableHead>Nombre</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Rol</TableHead>
-              <TableHead className="text-center">Acciones</TableHead>
+              <TableHead className="text-center">
+                {showInactive ? "Inactivo desde / Acción" : "Acciones"}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {users.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={5}
-                  className="text-center text-muted-foreground py-8"
+                  colSpan={columns}
+                  className="py-8 text-center text-muted-foreground"
                 >
-                  {emptyState ?? "No hay usuarios registrados."}
+                  {emptyState ??
+                    (showInactive
+                      ? "No hay usuarios inactivos."
+                      : "No hay usuarios registrados.")}
                 </TableCell>
               </TableRow>
             ) : (
               users.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">{user.id}</TableCell>
-                  <TableCell>{user.name}</TableCell>
+                <TableRow key={user.id} className={showInactive ? "text-muted-foreground" : ""}>
+                  <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{user.role}</Badge>
+                    <Badge variant={showInactive ? "outline" : "secondary"}>
+                      {getUserRoleLabel(user.role)}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-center">
-                    <div className="flex justify-center gap-2">
-                      {canUpdate && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onEdit(user)}
-                        >
-                          <Edit className="h-4 w-4 text-blue-500" />
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onDeleteRequest(user)}
-                        >
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
+                    <div className="flex items-center justify-center gap-1">
+                      {showInactive ? (
+                        <>
+                          <span className="mr-2 text-xs">{date(user.deletedAt)}</span>
+                          {canUpdate && onRestore && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8"
+                              onClick={() => onRestore(user)}
+                            >
+                              <RotateCcw className="mr-1 h-4 w-4" /> Reactivar
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {canUpdate && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              aria-label="Editar usuario"
+                              onClick={() => onEdit(user)}
+                            >
+                              <Edit className="h-4 w-4 text-blue-500" />
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              aria-label="Desactivar usuario"
+                              title="Desactivar usuario"
+                              onClick={() => onDeleteRequest(user)}
+                            >
+                              <UserX className="h-4 w-4 text-red-500" />
+                            </Button>
+                          )}
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -112,10 +151,10 @@ export function UsersTableSection({
           </TableBody>
         </Table>
       ) : (
-        <div className="text-sm text-muted-foreground">
+        <div className="p-3 text-sm text-muted-foreground">
           No tienes permiso para ver los usuarios.
         </div>
       )}
-    </CardContent>
+    </div>
   );
 }

@@ -9,6 +9,10 @@ export class CashRegisterController {
     this.cashRegisterDatasource = new CashRegisterDatasource();
   }
 
+  async getPage(params?: { page?: number; pageSize?: number }) {
+    return this.cashRegisterDatasource.getPage(params);
+  }
+
   async getAll() {
     return this.cashRegisterDatasource.getAll();
   }

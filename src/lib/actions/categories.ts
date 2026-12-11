@@ -28,13 +28,14 @@ export async function getCategoriesAction(sessionId: string, filters: CategoryFi
 /**
  * Get a category by ID
  */
-export async function getCategoryByIdAction(sessionId: string, id: string, includeDeleted = false) {
+export async function getCategoryByIdAction(sessionId: string, id: string, _includeDeleted = false) {
   try {
     const perms = await authController.getPermissionsBySessionId(sessionId);
     if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
       throw new Error('Unauthorized');
     }
-    const result = await categoryController.getById(id, includeDeleted);
+    // NOTE: the controller doesn't support `includeDeleted` yet, so the flag has no effect.
+    const result = await categoryController.getById(id);
     return result;
   } catch (error) {
     console.error('Error in getCategoryByIdAction:', error);

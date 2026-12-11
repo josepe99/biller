@@ -42,6 +42,8 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       unitPrice: number;
       total: number;
       productId: string;
+      listPrice?: number;
+      discountPercent?: number;
     }>;
     payments: Array<{
       paymentMethod: import("@prisma/client").PaymentMethod;
@@ -63,10 +65,12 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
         deletedAt: null,
         saleItems: {
           create: saleData.items.map(
-            ({ quantity, unitPrice, total, productId }) => ({
+            ({ quantity, unitPrice, total, productId, listPrice, discountPercent }) => ({
               quantity,
               unitPrice,
               total,
+              ...(listPrice !== undefined ? { listPrice } : {}),
+              ...(discountPercent ? { discountPercent } : {}),
               product: { connect: { id: productId } },
             })
           ),
@@ -262,6 +266,166 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
   }
 
   /**
+   * One page of the sales history with its summary (totals per status), in two queries.
+   * Only the columns the page shows are selected (no password hashes, no items).
+   */
+  async getHistoryPage(
+    filters: {
+      userId?: string;
+      statuses?: SaleStatus[];
+      dateFrom?: Date;
+      dateTo?: Date; // exclusive
+      search?: string;
+    },
+    limit: number,
+    offset: number
+  ) {
+    const where: Prisma.SaleWhereInput = { deletedAt: null };
+    if (filters.userId) where.userId = filters.userId;
+    if (filters.statuses?.length) where.status = { in: filters.statuses };
+    if (filters.dateFrom || filters.dateTo) {
+      where.createdAt = {
+        ...(filters.dateFrom ? { gte: filters.dateFrom } : {}),
+        ...(filters.dateTo ? { lt: filters.dateTo } : {}),
+      };
+    }
+    const term = filters.search?.trim();
+    if (term) {
+      const contains = { contains: term, mode: "insensitive" as const };
+      where.OR = [
+        { saleNumber: contains },
+        { customer: { name: contains } },
+        { customer: { ruc: contains } },
+        { user: { name: contains } },
+        { user: { lastname: contains } },
+      ];
+    }
+
+    const [rows, perStatus] = await Promise.all([
+      prisma.sale.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit,
+        skip: offset,
+        select: {
+          id: true,
+          saleNumber: true,
+          createdAt: true,
+          status: true,
+          total: true,
+          user: { select: { name: true, lastname: true } },
+          customer: { select: { name: true, ruc: true } },
+          checkout: { select: { name: true } },
+        },
+      }),
+      prisma.sale.groupBy({
+        by: ["status"],
+        where,
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+    ]);
+
+    return { rows, perStatus };
+  }
+
+  /** Number of the user's most recent invoice (null when they have none). */
+  async getLatestSaleNumber(userId: string): Promise<string | null> {
+    const sale = await prisma.sale.findFirst({
+      where: { deletedAt: null, userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { saleNumber: true },
+    });
+    return sale?.saleNumber ?? null;
+  }
+
+  /**
+   * Neighbouring invoices of `current` inside a filtered set, ordered by creation time.
+   * previous = the invoice just before (older), next = the one just after (newer).
+   */
+  async getNeighbors(
+    current: { id: string; createdAt: Date },
+    filter: { userId?: string; dateFrom?: Date; dateTo?: Date } = {}
+  ): Promise<{ previous: string | null; next: string | null }> {
+    const base: Prisma.SaleWhereInput = { deletedAt: null };
+    if (filter.userId) base.userId = filter.userId;
+    if (filter.dateFrom || filter.dateTo) {
+      base.createdAt = {
+        ...(filter.dateFrom ? { gte: filter.dateFrom } : {}),
+        ...(filter.dateTo ? { lt: filter.dateTo } : {}),
+      };
+    }
+
+    const [previous, next] = await Promise.all([
+      prisma.sale.findFirst({
+        where: {
+          AND: [
+            base,
+            {
+              OR: [
+                { createdAt: { lt: current.createdAt } },
+                { createdAt: current.createdAt, id: { lt: current.id } },
+              ],
+            },
+          ],
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { saleNumber: true },
+      }),
+      prisma.sale.findFirst({
+        where: {
+          AND: [
+            base,
+            {
+              OR: [
+                { createdAt: { gt: current.createdAt } },
+                { createdAt: current.createdAt, id: { gt: current.id } },
+              ],
+            },
+          ],
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { saleNumber: true },
+      }),
+    ]);
+
+    return { previous: previous?.saleNumber ?? null, next: next?.saleNumber ?? null };
+  }
+
+  /**
+   * Lightweight list for the billing "Historial" modal: only the columns it shows
+   * (no items, no products, no user/password data).
+   */
+  async getSalesHistorySummary(userId: string, limit = 50) {
+    return await prisma.sale.findMany({
+      where: { deletedAt: null, userId },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: HISTORY_SUMMARY_SELECT,
+    });
+  }
+
+  /** Same shape as getSalesHistorySummary, filtered by invoice number / customer RUC / name. */
+  async searchSalesSummary(query: string, limit = 50) {
+    const q = query.trim();
+    const numericLike = /^[\d-]+$/.test(q);
+    // Digits-only queries don't need case-insensitive regex (cheaper on MongoDB).
+    const text = numericLike ? { contains: q } : { contains: q, mode: "insensitive" as const };
+    return await prisma.sale.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { saleNumber: text },
+          { customer: { OR: [{ ruc: text }, ...(numericLike ? [] : [{ name: text }])] } },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: HISTORY_SUMMARY_SELECT,
+    });
+  }
+
+  /**
    * Busca ventas por coincidencia parcial en saleNumber, ruc o nombre del cliente
    */
   async searchSales(query: string, limit = 20) {
@@ -290,5 +454,16 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
     });
   }
 }
+
+const HISTORY_SUMMARY_SELECT = {
+  id: true,
+  saleNumber: true,
+  createdAt: true,
+  subtotal: true,
+  tax: true,
+  total: true,
+  status: true,
+  customer: { select: { name: true, ruc: true } },
+} satisfies Prisma.SaleSelect;
 
 export const saleDatasource = new SaleDatasource();

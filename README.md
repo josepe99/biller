@@ -16,7 +16,7 @@ inventory, cash registers, customers, credit notes, users/roles and reports.
 
 ## Requirements
 
-- Node.js 20+ (tested with Node 24)
+- Node.js 24+ (required by the barcode scanner library)
 - A MongoDB instance (local or Atlas)
 - npm
 

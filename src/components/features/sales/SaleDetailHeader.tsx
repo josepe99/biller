@@ -20,7 +20,9 @@ export function SaleDetailHeader({ onSearch, placeholder = "Buscar..." }: SaleDe
           variant="outline"
           size="icon"
           className="border-orange-200 dark:border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-500/10"
-          onClick={() => router.back()}
+          onClick={() => router.push('/')}
+          aria-label="Volver a facturación"
+          title="Volver a facturación"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>

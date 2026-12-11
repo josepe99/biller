@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Save, X } from "lucide-react";
 import { Settings } from "@prisma/client";
 import { toast } from "@/hooks/use-toast";
+import { FieldError, invalidInput } from "@/components/ui/field-error";
 import { JsonCodeEditor } from "./json-code-editor";
 
 interface SettingsFormDialogProps {
@@ -32,6 +33,7 @@ export function SettingsFormDialog({
   const [formData, setFormData] = useState<FormData>({ name: '', description: '', values: '' });
   const [saving, setSaving] = useState(false);
   const [jsonError, setJsonError] = useState<string>('');
+  const [nameError, setNameError] = useState<string>('');
 
   // Initialize form data when dialog opens or editingSettings changes
   useEffect(() => {
@@ -79,13 +81,15 @@ export function SettingsFormDialog({
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
+      setNameError("El nombre es obligatorio para continuar.");
       toast({
-        title: "Campo requerido",
-        description: "El nombre es requerido",
+        title: "Faltan datos",
+        description: "Completa los campos obligatorios marcados en rojo para continuar.",
         variant: "destructive"
       });
       return;
     }
+    setNameError("");
 
     const validation = validateJson(formData.values);
     if (!validation.isValid) {
@@ -129,14 +133,20 @@ export function SettingsFormDialog({
         
         <div className="flex-1 space-y-4 overflow-y-auto">
           <div>
-            <Label htmlFor="name">Nombre</Label>
+            <Label htmlFor="name">Nombre <span className="text-red-500">*</span></Label>
             <Input
               id="name"
               value={formData.name}
-              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+              onChange={(e) => {
+                setFormData(prev => ({ ...prev, name: e.target.value }));
+                if (e.target.value.trim()) setNameError("");
+              }}
               placeholder="Ej: theme_config, payment_settings"
               disabled={saving}
+              aria-invalid={!!nameError}
+              className={nameError ? invalidInput : undefined}
             />
+            <FieldError message={nameError} />
           </div>
 
           <div>

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- deps ----
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -9,7 +9,7 @@ COPY prisma ./prisma
 RUN npm ci
 
 # ---- build ----
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -20,7 +20,7 @@ ENV DATABASE_URL="mongodb://localhost:27017/pos-system"
 RUN npx prisma generate && npx next build
 
 # ---- runtime ----
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 ENV NODE_ENV=production \

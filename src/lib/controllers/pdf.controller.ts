@@ -1,3 +1,4 @@
+import { SALE_STATUS_LABELS } from "@/lib/constants/status-labels";
 import PDFDocument from "pdfkit/js/pdfkit.standalone.js";
 import { SaleController } from "@/lib/controllers/sale.controller";
 import { CashRegisterController } from "@/lib/controllers/cashRegister.controller";
@@ -18,6 +19,7 @@ import type {
 } from "@/lib/datasources/reports.datasource";
 
 import { SaleStatus } from "@prisma/client";
+import { getPaymentMethodLabel } from "@/lib/constants/payment-methods";
 
 type InvoiceListPageRange = {
   from: number;
@@ -91,19 +93,9 @@ interface BuildUserSalesReportPDFParams {
   summary: UserReportSummary;
 }
 
-const STATUS_LABELS: Record<InvoiceStatus, string> = {
-  COMPLETED: "Completada",
-  PENDING: "Pendiente",
-  CANCELLED: "Cancelada",
-  REFUNDED: "Reembolsada",
-};
+const STATUS_LABELS = SALE_STATUS_LABELS as Record<InvoiceStatus, string>;
 
-const REPORT_STATUS_LABELS: Record<SaleStatus, string> = {
-  COMPLETED: "Completada",
-  PENDING: "Pendiente",
-  CANCELLED: "Cancelada",
-  REFUNDED: "Reembolsada",
-};
+const REPORT_STATUS_LABELS = SALE_STATUS_LABELS as Record<SaleStatus, string>;
 
 const MONTH_NAMES = [
   "Enero",
@@ -1528,20 +1520,7 @@ export class PDFController {
   }
 
   private formatMethodLabel(method: string): string {
-    if (!method) {
-      return "Método";
-    }
-
-    const spaced = method
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .replace(/[_-]+/g, " ")
-      .toLowerCase();
-
-    return spaced
-      .split(" ")
-      .filter(Boolean)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ") || method;
+    return getPaymentMethodLabel(method);
   }
 
   private normalizeDateValue(value: unknown): string | null {

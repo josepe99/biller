@@ -8,6 +8,11 @@ export async function getAllCashRegisters() {
 	return await controller.getAll();
 }
 
+/** Paginated open/close history: `{ items, totalCount, page, pageSize, totalPages }`. */
+export async function getCashRegistersPage(params: { page?: number; pageSize?: number } = {}) {
+	return await controller.getPage(params);
+}
+
 export async function getCashRegisterById(id: string) {
 	return await controller.getById(id);
 }

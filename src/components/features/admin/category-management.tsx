@@ -3,13 +3,14 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/components/auth/auth-provider'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Plus, Edit, Trash2, ChevronLeft, ArrowLeft } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PageHeader } from '@/components/layout/page-header'
+import { Plus, Edit, Trash2 } from 'lucide-react'
+import { TablePagination, useClientPagination } from '@/components/ui/table-pagination'
 import { Category } from '@prisma/client'
-import Link from 'next/link'
 import {
   getCategoriesAction,
   createCategoryAction,
@@ -21,23 +22,34 @@ import {
 interface CategoryManagementProps {
   onBack?: () => void;
   standalone?: boolean;
+  /** Loaded by the server page; when given, nothing is fetched on mount */
+  initialCategories?: Category[];
+  /** Server-resolved permissions; falls back to the client auth context when omitted */
+  permissions?: string[];
 }
 
-export default function CategoryManagement({ onBack, standalone = false }: CategoryManagementProps) {
-  const { permissions, sessionId } = useAuth();
+export default function CategoryManagement({
+  onBack,
+  standalone = false,
+  initialCategories,
+  permissions: serverPermissions,
+}: CategoryManagementProps) {
+  const { permissions: clientPermissions, sessionId } = useAuth();
+  const permissions = serverPermissions ?? clientPermissions;
   const canRead = permissions.includes('categories:read');
   const canCreate = permissions.includes('categories:create');
   const canUpdate = permissions.includes('categories:update');
   const canDelete = permissions.includes('categories:delete');
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[]>(initialCategories ?? []);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
+  const [loading, setLoading] = useState(!initialCategories);
   const [formLoading, setFormLoading] = useState(false);
+  const { pageItems: pagedCategories, paginationProps } = useClientPagination(categories);
 
   useEffect(() => {
+    if (initialCategories) return; // already rendered from server data
     async function fetchCategories() {
       setLoading(true);
       const result = await getCategoriesAction(sessionId!);
@@ -72,141 +84,141 @@ export default function CategoryManagement({ onBack, standalone = false }: Categ
 
   const handleDeleteCategory = async () => {
     if (categoryToDelete) {
-      await deleteCategoryAction(sessionId!, categoryToDelete);
-      setCategories(prev => prev.filter(c => c.id !== categoryToDelete));
-      setIsDeleteModalOpen(false);
+      await deleteCategoryAction(sessionId!, categoryToDelete.id);
+      setCategories(prev => prev.filter(c => c.id !== categoryToDelete.id));
       setCategoryToDelete(null);
     }
   };
 
   return (
-    <Card className="h-full flex flex-col overflow-hidden">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center">
-          {!standalone && onBack && (
-            <Button variant="ghost" size="icon" onClick={onBack} className="mr-2">
-              <ChevronLeft className="h-5 w-5" />
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        title="Categorías"
+        backHref={standalone ? '/admin' : undefined}
+        onBack={!standalone ? onBack : undefined}
+        actions={
+          canCreate && (
+            <Button
+              size="sm"
+              className="bg-orange-500 hover:bg-orange-600"
+              onClick={() => {
+                setEditingCategory(null)
+                setIsCategoryModalOpen(true)
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" /> Agregar categoría
             </Button>
-          )}
-          {standalone && (
-            <Link href="/admin">
-              <Button variant="ghost" className="flex items-center mr-4">
-                <ArrowLeft className="h-5 w-5 mr-2" />
-                Volver al panel
-              </Button>
-            </Link>
-          )}
-          <CardTitle className="text-orange-500">Gestión de Categorías</CardTitle>
-        </div>
-        {canCreate && (
-          <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600" onClick={() => setEditingCategory(null)}>
-                <Plus className="mr-2 h-4 w-4" /> Agregar Categoría
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editingCategory ? 'Editar Categoría' : 'Agregar Nueva Categoría'}</DialogTitle>
-                <DialogDescription>
-                  {editingCategory ? 'Modifica el nombre de la categoría.' : 'Ingresa el nombre de la nueva categoría.'}
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleAddEditCategory} className="grid gap-4 py-4">
-                <Input name="name" placeholder="Nombre de la Categoría" defaultValue={editingCategory?.name || ''} required />
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsCategoryModalOpen(false)} disabled={formLoading}>Cancelar</Button>
-                  <Button type="submit" className="bg-orange-500 hover:bg-orange-600" disabled={formLoading}>
-                    {formLoading ? 'Cargando...' : (editingCategory ? 'Guardar Cambios' : 'Agregar')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )}
-      </CardHeader>
-      <CardContent className="flex-grow p-4">
-        {canRead ? (
-          <div className="overflow-auto border rounded-lg h-[calc(100dvh-230px)] min-h-[320px]">
-            <Table className="min-w-full table-auto">
-              <TableHeader>
+          )
+        }
+      />
+
+      {canRead ? (
+        <div className="min-h-[200px] flex-1 overflow-auto rounded-lg border">
+          <Table className="min-w-full table-auto">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nombre</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap text-center">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                [...Array(5)].map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-5 w-1/2" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                  </TableRow>
+                ))
+              ) : categories.length === 0 ? (
                 <TableRow>
-                  <TableHead className="whitespace-nowrap">ID</TableHead>
-                  <TableHead className="whitespace-nowrap">Nombre</TableHead>
-                  <TableHead className="text-center whitespace-nowrap">Acciones</TableHead>
+                  <TableCell colSpan={2} className="py-8 text-center text-muted-foreground">
+                    No hay categorías registradas.
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                      Cargando categorías...
+              ) : (
+                pagedCategories.map((category) => (
+                  <TableRow key={category.id}>
+                    <TableCell className="font-medium" title={category.name}>{category.name}</TableCell>
+                    <TableCell className="text-center">
+                      <div className="flex justify-center gap-1">
+                        {canUpdate && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            aria-label="Editar categoría"
+                            onClick={() => {
+                              setEditingCategory(category)
+                              setIsCategoryModalOpen(true)
+                            }}
+                          >
+                            <Edit className="h-4 w-4 text-blue-500" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            aria-label="Eliminar categoría"
+                            onClick={() => setCategoryToDelete(category)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
-                ) : categories.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                      No hay categorías registradas.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  categories.map((category) => (
-                    <TableRow key={category.id}>
-                      <TableCell className="font-medium whitespace-nowrap">{category.id}</TableCell>
-                      <TableCell className="truncate max-w-[200px]" title={category.name}>{category.name}</TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex justify-center gap-2">
-                          {canUpdate && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setEditingCategory(category)
-                                setIsCategoryModalOpen(true)
-                              }}
-                            >
-                              <Edit className="h-4 w-4 text-blue-500" />
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Dialog open={isDeleteModalOpen && categoryToDelete === category.id} onOpenChange={setIsDeleteModalOpen}>
-                              <DialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setCategoryToDelete(category.id)}
-                                >
-                                  <Trash2 className="h-4 w-4 text-red-500" />
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent>
-                                <DialogHeader>
-                                  <DialogTitle>Confirmar Eliminación</DialogTitle>
-                                  <DialogDescription>
-                                    ¿Estás seguro de que deseas eliminar la categoría "{category.name}"? Esta acción no se puede deshacer.
-                                  </DialogDescription>
-                                </DialogHeader>
-                                <DialogFooter>
-                                  <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)}>Cancelar</Button>
-                                  <Button onClick={handleDeleteCategory} className="bg-red-500 hover:bg-red-600">Eliminar</Button>
-                                </DialogFooter>
-                              </DialogContent>
-                            </Dialog>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <div className="text-center text-muted-foreground py-8">
-            No tienes permiso para ver las categorías.
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <div className="py-8 text-center text-muted-foreground">
+          No tienes permiso para ver las categorías.
+        </div>
+      )}
+      {canRead && !loading && categories.length > 0 && (
+        <TablePagination {...paginationProps} noun="categoría" />
+      )}
+
+      {/* Create / edit */}
+      <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingCategory ? 'Editar Categoría' : 'Agregar Nueva Categoría'}</DialogTitle>
+            <DialogDescription>
+              {editingCategory ? 'Modifica el nombre de la categoría.' : 'Ingresa el nombre de la nueva categoría.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddEditCategory} className="grid gap-4 py-4">
+            <Input name="name" placeholder="Nombre de la Categoría" defaultValue={editingCategory?.name || ''} required />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsCategoryModalOpen(false)} disabled={formLoading}>Cancelar</Button>
+              <Button type="submit" className="bg-orange-500 hover:bg-orange-600" disabled={formLoading}>
+                {formLoading ? 'Cargando...' : (editingCategory ? 'Guardar Cambios' : 'Agregar')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <Dialog open={!!categoryToDelete} onOpenChange={(open) => !open && setCategoryToDelete(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Eliminación</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro de que deseas eliminar la categoría "{categoryToDelete?.name}"? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCategoryToDelete(null)}>Cancelar</Button>
+            <Button onClick={handleDeleteCategory} className="bg-red-500 hover:bg-red-600">Eliminar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

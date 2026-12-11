@@ -5,10 +5,10 @@ import { useCustomerManager } from '@/hooks/billing/useCustomerManager'
 import { usePaymentManager } from '@/hooks/billing/usePaymentManager'
 import { useInvoiceManager } from '@/hooks/billing/useInvoiceManager'
 import { useCartManager } from '@/hooks/billing/useCartManager'
-import { InvoiceHistoryModal } from './ui/InvoiceHistoryModal'
 import { createSaleAction } from '@/lib/actions/saleActions'
 import { Card, CardContent } from '@/components/ui/card'
 import { getProductByBarcodeAction } from '@/lib/actions/productActions'
+import { getSaleViewAction, type SaleView } from '@/lib/actions/saleActions'
 import { ScanButton } from '@/components/ui/barcode-scanner'
 import { parseScannedCode } from '@/lib/utils/scan'
 import { toast } from '@/hooks/use-toast'
@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
 import { Search } from 'lucide-react'
 import { Product } from '@/lib/types'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 
 export default function BillingModule() {
@@ -30,7 +30,6 @@ export default function BillingModule() {
   const { checkout, cashRegister } = useCashRegister()
   const [searchTerm, setSearchTerm] = useState('')
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
-  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false)
 
   // Cart logic
   const {
@@ -54,13 +53,66 @@ export default function BillingModule() {
   // Invoice logic
   const {
     currentInvoiceNumber,
-    invoiceHistory,
-    currentHistoryIndex,
-    setCurrentHistoryIndex,
-    handleGenerateInvoiceNumber,
-    showPreviousInvoice,
-    showNextInvoice
+    handleGenerateInvoiceNumber
   } = useInvoiceManager(checkout)
+
+  // Read-only browsing of processed invoices (Anterior / Siguiente). null = the sale being built.
+  const [viewing, setViewing] = useState<SaleView | null>(null)
+  const [navLoading, setNavLoading] = useState(false)
+  const [noMoreBefore, setNoMoreBefore] = useState(false)
+
+  const loadSaleView = async (saleNumber?: string | null) => {
+    setNavLoading(true)
+    try {
+      const view = await getSaleViewAction(saleNumber)
+      if (view) {
+        setViewing(view)
+        setNoMoreBefore(false)
+      } else if (!saleNumber) {
+        setNoMoreBefore(true)
+        toast({ title: 'Sin facturas', description: 'Todavía no tienes facturas procesadas.' })
+      } else {
+        toast({ title: 'Factura no encontrada', description: saleNumber, variant: 'destructive' })
+      }
+    } catch (error) {
+      console.error('Error loading invoice:', error)
+      toast({ title: 'Error', description: 'No se pudo cargar la factura.', variant: 'destructive' })
+    } finally {
+      setNavLoading(false)
+    }
+  }
+
+  const handlePreviousInvoice = () => {
+    // From the current sale: jump to the latest processed invoice; otherwise go one older.
+    if (!viewing) return loadSaleView(null)
+    if (viewing.previous) return loadSaleView(viewing.previous)
+  }
+  const handleNextInvoice = () => {
+    if (viewing?.next) return loadSaleView(viewing.next)
+  }
+  const handleCurrentSale = () => setViewing(null)
+
+  // Shareable link: "/?sale=001-001-0000012" opens that invoice in read-only mode.
+  // (window.location instead of useSearchParams, which would force a Suspense boundary.)
+  const urlSyncReady = useRef(false)
+  useEffect(() => {
+    const sale = new URLSearchParams(window.location.search).get('sale')
+    if (sale) {
+      loadSaleView(sale).finally(() => { urlSyncReady.current = true })
+    } else {
+      urlSyncReady.current = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Keep ?sale= in sync while browsing invoices (replace: stepping through doesn't pile up history entries)
+  useEffect(() => {
+    if (!urlSyncReady.current) return
+    const url = new URL(window.location.href)
+    if (viewing) url.searchParams.set('sale', viewing.saleNumber)
+    else url.searchParams.delete('sale')
+    window.history.replaceState(window.history.state, '', url)
+  }, [viewing?.saleNumber]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Payment logic
   const {
@@ -113,6 +165,24 @@ export default function BillingModule() {
   }
 
   const getCurrentDisplayData = () => {
+    if (viewing) {
+      return {
+        invoiceNumber: viewing.saleNumber,
+        cashier: viewing.cashier,
+        items: viewing.items,
+        total: viewing.total,
+        subtotal: viewing.subtotal,
+        tax: viewing.tax,
+        discount: viewing.discount,
+        status: viewing.status,
+        date: viewing.date,
+        customerName: viewing.customerName,
+        customerRuc: viewing.customerRuc,
+        isCurrentSale: false,
+        checkoutClosed: checkout?.closed ?? false,
+        hasOpenCashRegister: !!cashRegister
+      }
+    }
     return {
       invoiceNumber: currentInvoiceNumber,
       cashier: user?.name,
@@ -127,29 +197,35 @@ export default function BillingModule() {
   const displayData = getCurrentDisplayData()
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
-      <Card className="lg:col-span-2 flex flex-col">
-        <BillingHeader
-          invoiceHistory={invoiceHistory}
-          currentHistoryIndex={currentHistoryIndex}
-          showPreviousInvoice={showPreviousInvoice}
-          showNextInvoice={showNextInvoice}
-          setCurrentHistoryIndex={setCurrentHistoryIndex}
-          setIsHistoryModalOpen={setIsHistoryModalOpen}
-          displayData={displayData}
-        />
-        <CardContent className="flex-grow flex flex-col">
-          <div className="flex items-center space-x-2 mb-4">
-            <Input
-              placeholder="Buscar por código de barras..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleMainSearch()}
-              className="flex-grow"
-            />
-            <ScanButton onScan={searchByCode} />
-            <Button onClick={handleMainSearch} className="bg-orange-500 hover:bg-orange-600">
-              <Search className="mr-2 h-4 w-4" /> Buscar
+    <div className="h-full min-h-0">
+      {/* One surface, two zones: products (left) | totals (right). No nested cards. */}
+      <div className="flex min-h-full flex-col overflow-hidden rounded-lg border bg-card lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="flex min-h-0 flex-1 flex-col lg:border-r">
+          <BillingHeader
+            isViewing={!!viewing}
+            canGoPrevious={viewing ? !!viewing.previous : !noMoreBefore}
+            canGoNext={!!viewing?.next}
+            navLoading={navLoading}
+            onPrevious={handlePreviousInvoice}
+            onNext={handleNextInvoice}
+            onCurrent={handleCurrentSale}
+            displayData={displayData}
+          />
+          <div className="flex items-center gap-2 border-b px-3 py-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Código de barras o nombre..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleMainSearch()}
+                className="h-9 pl-8"
+                disabled={!!viewing}
+              />
+            </div>
+            <ScanButton onScan={searchByCode} disabled={!!viewing} className="h-9 w-9 p-0" />
+            <Button onClick={handleMainSearch} disabled={!!viewing} className="h-9 bg-orange-500 px-3 hover:bg-orange-600">
+              Buscar
             </Button>
           </div>
           <BillingTable
@@ -159,11 +235,9 @@ export default function BillingModule() {
             handleQuantityChange={handleQuantityChange}
             handleRemoveItem={handleRemoveItem}
           />
-        </CardContent>
-      </Card>
+        </section>
 
-      <Card className="flex flex-col">
-        <CardContent>
+        <aside className="flex min-h-0 flex-col border-t lg:overflow-auto lg:border-t-0">
           <BillingSummary
             displayData={displayData}
             cart={cart}
@@ -182,19 +256,14 @@ export default function BillingModule() {
             currentInvoiceNumber={currentInvoiceNumber}
             formatParaguayanCurrency={formatParaguayanCurrency}
           />
-        </CardContent>
-      </Card>
+        </aside>
+      </div>
 
       <ProductSearchModal
         isOpen={isSearchModalOpen}
         onClose={() => setIsSearchModalOpen(false)}
         onProductSelect={handleProductSelection}
         initialSearchTerm={searchTerm}
-      />
-
-      <InvoiceHistoryModal
-        isOpen={isHistoryModalOpen}
-        setIsOpen={setIsHistoryModalOpen}
       />
     </div>
   )

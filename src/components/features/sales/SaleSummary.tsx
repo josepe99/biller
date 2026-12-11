@@ -1,4 +1,5 @@
-import { BadgeDollarSign } from 'lucide-react';
+import { GsIcon } from '@/components/ui/gs-icon';
+import { getSaleStatusLabel } from '@/lib/constants/status-labels';
 
 interface SaleSummaryProps {
   subtotal?: number | null;
@@ -32,21 +33,6 @@ export function SaleSummary({ subtotal, tax, total, status }: SaleSummaryProps) 
     }
   };
 
-  const getStatusLabel = (status?: string) => {
-    switch (status) {
-      case 'COMPLETED':
-        return 'Completada';
-      case 'CANCELLED':
-        return 'Cancelada';
-      case 'REFUNDED':
-        return 'Reembolsada';
-      case 'PENDING':
-        return 'Pendiente';
-      default:
-        return status || '-';
-    }
-  };
-
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
@@ -58,13 +44,13 @@ export function SaleSummary({ subtotal, tax, total, status }: SaleSummaryProps) 
         <span>{formatCurrency(tax)}</span>
       </div>
       <div className="flex items-center gap-2 text-2xl font-bold text-orange-500">
-        <BadgeDollarSign className="h-6 w-6" />
+        <GsIcon circled className="h-6 w-6" />
         <span>Total:</span>
         <span>{formatCurrency(total)}</span>
       </div>
       <div className="flex items-center gap-2">
         <span className="font-semibold">Estado:</span>
-        <span className={getStatusColor(status)}>{getStatusLabel(status)}</span>
+        <span className={getStatusColor(status)}>{getSaleStatusLabel(status)}</span>
       </div>
     </div>
   );

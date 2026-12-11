@@ -34,8 +34,10 @@ export async function middleware(request: NextRequest) {
   // If no sessionId, redirect to login (remembering where the user wanted to go)
   if (!sessionId) {
     const loginUrl = new URL('/login', request.url)
-    if (pathname !== '/') {
-      loginUrl.searchParams.set('redirect', pathname)
+    // Keep the query too, so shared links like /?sale=001-001-0000012 survive the login
+    const target = pathname + request.nextUrl.search
+    if (target !== '/') {
+      loginUrl.searchParams.set('redirect', target)
     }
     return NextResponse.redirect(loginUrl)
   }

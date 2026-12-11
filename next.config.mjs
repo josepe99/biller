@@ -19,6 +19,12 @@ const extraOrigins = (process.env.DEV_ALLOWED_ORIGINS ?? '')
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
+  compress: true,
+  experimental: {
+    // Import only the icons/functions that are used (smaller client bundles, faster dev compile)
+    optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'react-day-picker'],
+  },
   allowedDevOrigins: [...new Set([...localIps, ...extraOrigins, '*.ts.net', '*.local'])],
   eslint: {
     ignoreDuringBuilds: true,
