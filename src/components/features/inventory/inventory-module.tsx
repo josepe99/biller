@@ -18,6 +18,7 @@ import {
   DeleteConfirmDialog
 } from './index'
 import { getCategoriesAction } from '@/lib/actions/categories'
+import { useAuth } from '@/components/auth/auth-provider'
 import { useState, useEffect } from 'react'
 import { Category } from '@prisma/client'
 import { Product } from '@/lib/types'
@@ -37,6 +38,7 @@ export default function InventoryModule({
   canUpdate,
   canDelete
 }: InventoryModuleProps) {
+  const { sessionId } = useAuth()
   const [products, setProducts] = useState<Product[]>(initialProducts)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCategory, setFilterCategory] = useState('Todas')
@@ -54,14 +56,16 @@ export default function InventoryModule({
   useEffect(() => {
     const loadCategories = async () => {
       try {
-        const categories = await getCategoriesAction()
+        const categories = await getCategoriesAction(sessionId!)
         setCategoriesData(categories)
       } catch (error) {
         console.error('Error loading categories:', error)
       }
     }
-    loadCategories()
-  }, [])
+    if (sessionId) {
+      loadCategories()
+    }
+  }, [sessionId])
 
   const categories = Array.from(
     new Set(

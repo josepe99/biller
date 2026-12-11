@@ -28,7 +28,7 @@ const PERMISSION_READ = "roles:read";
 
 export default function RolesPage() {
   const router = useRouter();
-  const { permissions } = useAuth();
+  const { permissions, sessionId } = useAuth();
 
   const canCreate =
     permissions.includes(PERMISSION_CREATE) ||
@@ -50,8 +50,13 @@ export default function RolesPage() {
   const [allPermissions, setAllPermissions] = useState<PermissionOption[]>([]);
 
   useEffect(() => {
+    if (!sessionId) return;
     setLoading(true);
-    Promise.all([getAllRolesAction(true), getAllPermissions()])
+    Promise.all([
+      getAllRolesAction(sessionId, true),
+      // The permission catalog is only needed to create or edit roles.
+      getAllPermissions(sessionId).catch(() => []),
+    ])
       .then(([rolesResponse, permissionsResponse]) => {
         setRoles(
           rolesResponse.map((role: RoleWithPermissions) => ({
@@ -64,7 +69,7 @@ export default function RolesPage() {
       })
       .catch(() => setError("Error al cargar roles o permisos"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [sessionId]);
 
   const handleBack = () => {
     router.push("/admin");
@@ -109,7 +114,7 @@ export default function RolesPage() {
           (permissionId) => !permissions.includes(permissionId)
         );
 
-        const updated = await updateRoleAction(editingRole.id, {
+        const updated = await updateRoleAction(sessionId!, editingRole.id, {
           name,
           description,
           permissionsToAdd,
@@ -138,7 +143,7 @@ export default function RolesPage() {
           return;
         }
 
-        const created = await createRoleAction({
+        const created = await createRoleAction(sessionId!, {
           name,
           description,
           permissionsToAdd: permissions,

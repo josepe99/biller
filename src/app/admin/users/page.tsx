@@ -80,7 +80,7 @@ function mapRolesResponse(response: unknown): RoleOption[] {
 
 export default function UsersPage() {
   const router = useRouter();
-  const { permissions } = useAuth();
+  const { permissions, sessionId } = useAuth();
 
   const canManage = permissions.includes(PERMISSION_MANAGE);
   const canCreate =
@@ -108,8 +108,9 @@ export default function UsersPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
+    if (!sessionId) return;
     setLoading(true);
-    Promise.all([getAllUsersAction(), getAllRolesAction(false)])
+    Promise.all([getAllUsersAction(), getAllRolesAction(sessionId, false)])
       .then(([usersResponse, rolesResponse]) => {
         setUsers(mapUsersResponse(usersResponse));
         setRoles(mapRolesResponse(rolesResponse));
@@ -117,7 +118,7 @@ export default function UsersPage() {
       })
       .catch(() => setError("Error al cargar usuarios o roles."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [sessionId]);
 
   const refreshUsers = async () => {
     setLoading(true);
