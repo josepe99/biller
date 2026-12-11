@@ -52,7 +52,7 @@ export function UsersTableSection({
   const columns = 4;
 
   return (
-    <div className="min-h-[200px] flex-1 overflow-auto rounded-lg border">
+    <div className="min-h-[12.5rem] flex-1 overflow-auto rounded-lg border">
       {error && <div className="p-3 text-sm text-red-500">{error}</div>}
       {loading ? (
         <div className="space-y-2 p-3">

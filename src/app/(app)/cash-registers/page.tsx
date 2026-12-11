@@ -28,7 +28,7 @@ export default async function CheckoutRegistersPage({
           Historial de Aperturas y Cierres de Cajas
         </h1>
         <div className="bg-white dark:bg-card rounded shadow p-2 sm:p-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead>
               <tr className="border-b">
                 <th className="py-2 text-left">Caja</th>

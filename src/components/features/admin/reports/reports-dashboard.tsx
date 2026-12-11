@@ -747,7 +747,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden">
-                  <ScrollArea className="h-[360px] pr-4">
+                  <ScrollArea className="h-[22.5rem] pr-4">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -847,7 +847,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden">
-                  <ScrollArea className="h-[360px] pr-4">
+                  <ScrollArea className="h-[22.5rem] pr-4">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -1295,7 +1295,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                 <div className="flex flex-wrap gap-2">{statusBadgeContent}</div>
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden">
-                <ScrollArea className="h-[360px] pr-4">
+                <ScrollArea className="h-[22.5rem] pr-4">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -1391,7 +1391,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                 <div className="flex flex-wrap gap-2">{statusBadgeContent}</div>
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden">
-                <ScrollArea className="h-[360px] pr-4">
+                <ScrollArea className="h-[22.5rem] pr-4">
                   <Table>
                     <TableHeader>
                       <TableRow>

@@ -462,7 +462,7 @@ export default function InvoiceManagement({
         </div>
         {/* Minimal filters (always visible) */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative min-w-[12.5rem] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="search"
@@ -502,7 +502,7 @@ export default function InvoiceManagement({
               updateFilter("cashierId", value === "all" ? null : value)
             }
           >
-            <SelectTrigger className="h-9 w-[170px]" aria-label="Filtrar por cajero">
+            <SelectTrigger className="h-9 w-[10.625rem]" aria-label="Filtrar por cajero">
               <SelectValue placeholder="Cajero: Todos" />
             </SelectTrigger>
             <SelectContent>

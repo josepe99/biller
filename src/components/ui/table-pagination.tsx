@@ -57,7 +57,7 @@ export function TablePagination({
             onValueChange={(value) => onPageSizeChange(Number(value))}
             disabled={disabled}
           >
-            <SelectTrigger className="h-8 w-[72px]" aria-label="Filas por página">
+            <SelectTrigger className="h-8 w-[4.5rem]" aria-label="Filas por página">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

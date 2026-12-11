@@ -69,7 +69,7 @@ export function HistoryFilters({ q, status, date, cashier, cashiers, canPickCash
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <div className="relative min-w-[220px] flex-1">
+      <div className="relative min-w-[13.75rem] flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label="Buscar venta"
@@ -95,7 +95,7 @@ export function HistoryFilters({ q, status, date, cashier, cashiers, canPickCash
       {canPickCashier && (
         <select
           aria-label="Cajero"
-          className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm"
+          className="h-9 max-w-[12.5rem] rounded-md border bg-background px-2 text-sm"
           value={cashier}
           onChange={(e) => go({ cashier: e.target.value })}
         >
@@ -114,7 +114,7 @@ export function HistoryFilters({ q, status, date, cashier, cashiers, canPickCash
         aria-label="Día"
         value={date}
         onChange={(e) => go({ date: e.target.value })}
-        className="h-9 w-[150px]"
+        className="h-9 w-[9.375rem]"
       />
 
       {!isDefault && (

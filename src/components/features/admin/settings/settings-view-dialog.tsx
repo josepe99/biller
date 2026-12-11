@@ -37,7 +37,7 @@ export function SettingsViewDialog({
             <Label>Valores (JSON)</Label>
             <Textarea
               value={JSON.stringify(settings.values, null, 2)}
-              className="font-mono text-sm min-h-[300px]"
+              className="font-mono text-sm min-h-[18.75rem]"
               disabled
             />
           </div>

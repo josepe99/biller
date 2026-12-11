@@ -42,7 +42,7 @@ export function SaleReviewFilters({ saleNumber, filters, cashiers, currentUserId
         value={filters.cashier}
         disabled={pending}
         onChange={(e) => apply({ cashier: e.target.value })}
-        className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm"
+        className="h-9 max-w-[12.5rem] rounded-md border bg-background px-2 text-sm"
       >
         <option value={ALL_CASHIERS}>Todos los cajeros</option>
         {cashiers.map((c) => (
@@ -59,7 +59,7 @@ export function SaleReviewFilters({ saleNumber, filters, cashiers, currentUserId
         value={filters.date}
         disabled={pending}
         onChange={(e) => apply({ date: e.target.value })}
-        className="h-9 w-[150px]"
+        className="h-9 w-[9.375rem]"
       />
       {filters.date && (
         <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => apply({ date: '' })} disabled={pending}>

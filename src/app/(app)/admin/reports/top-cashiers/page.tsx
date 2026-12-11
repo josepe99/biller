@@ -333,7 +333,7 @@ export default function TopCashiersReportPage() {
                 No se encontraron datos para los filtros seleccionados
               </div>
             ) : (
-              <ScrollArea className="h-[600px]">
+              <ScrollArea className="h-[37.5rem]">
                 <Table>
                   <TableHeader>
                     <TableRow>

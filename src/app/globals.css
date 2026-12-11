@@ -69,6 +69,23 @@
 }
 
 @layer base {
+  /*
+   * Global UI scale k. Tailwind sizes text, spacing and controls in rem, so the whole interface
+   * grows by the same factor and keeps its layout (supermarket use: faster reading and bigger
+   * touch targets). Percentages keep browser zoom / user font preferences working.
+   *   phones (< 640px):          k = 1.125 (16px -> 18px), so narrow screens keep their layout
+   *   tablets and desktop (>= 640px): k = 1.25  (16px -> 20px)
+   */
+  html {
+    font-size: 112.5%;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 125%;
+    }
+  }
+
   * {
     @apply border-border;
   }

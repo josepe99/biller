@@ -99,7 +99,7 @@ export function JsonCodeEditor({
   };
 
   return (
-    <div className="relative flex flex-col h-full min-h-[300px] border rounded-md overflow-hidden">
+    <div className="relative flex flex-col h-full min-h-[18.75rem] border rounded-md overflow-hidden">
       {/* Header with format button */}
       <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b text-xs">
         <span className="text-muted-foreground font-mono">JSON Editor</span>

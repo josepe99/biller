@@ -97,7 +97,7 @@ export function BarcodeScannerDialog({ open, onOpenChange, onScan }: BarcodeScan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent className="sm:max-w-[30rem]">
         <DialogHeader>
           <DialogTitle>Escanear código</DialogTitle>
           <DialogDescription>

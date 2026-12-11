@@ -24,7 +24,7 @@ const th =
 export function SaleInvoiceItems({ items = [] }: { items?: Item[] }) {
   if (items.length === 0) {
     return (
-      <div className="flex h-full min-h-[200px] items-center justify-center text-sm text-muted-foreground">
+      <div className="flex h-full min-h-[12.5rem] items-center justify-center text-sm text-muted-foreground">
         No hay artículos en esta factura.
       </div>
     )

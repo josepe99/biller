@@ -330,7 +330,7 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
                 value={formData.values}
                 onChange={(e) => setFormData(prev => ({ ...prev, values: e.target.value }))}
                 placeholder='{"key": "value", "number": 123}'
-                className="font-mono text-sm min-h-[200px]"
+                className="font-mono text-sm min-h-[12.5rem]"
                 disabled={saving}
               />
             </div>
@@ -371,7 +371,7 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
               <Label>Valores (JSON)</Label>
               <Textarea
                 value={viewingSettings ? JSON.stringify(viewingSettings.values, null, 2) : ''}
-                className="font-mono text-sm min-h-[200px]"
+                className="font-mono text-sm min-h-[12.5rem]"
                 disabled
               />
             </div>

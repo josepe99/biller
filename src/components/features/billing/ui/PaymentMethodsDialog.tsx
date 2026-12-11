@@ -215,7 +215,7 @@ export function PaymentMethodsDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   aria-label="Método de pago"
-                  className="h-11 min-w-[170px] flex-1 rounded-md border bg-background px-3 text-base"
+                  className="h-11 min-w-[10.625rem] flex-1 rounded-md border bg-background px-3 text-base"
                   value={p.method}
                   onChange={e => updatePayment(idx, 'method', e.target.value)}
                 >

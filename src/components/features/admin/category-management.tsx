@@ -113,7 +113,7 @@ export default function CategoryManagement({
       />
 
       {canRead ? (
-        <div className="min-h-[200px] flex-1 overflow-auto rounded-lg border">
+        <div className="min-h-[12.5rem] flex-1 overflow-auto rounded-lg border">
           <Table className="min-w-full table-auto">
             <TableHeader>
               <TableRow>

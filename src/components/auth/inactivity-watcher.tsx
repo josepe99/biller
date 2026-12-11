@@ -115,7 +115,7 @@ export function InactivityWatcher() {
 
   return (
     <Dialog open={secondsLeft !== null} onOpenChange={() => {}}>
-      <DialogContent className="sm:max-w-[420px]" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-[26.25rem]" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>¿Sigues ahí?</DialogTitle>
           <DialogDescription>

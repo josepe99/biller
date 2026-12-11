@@ -28,12 +28,12 @@ export function ProductTable({
   canDelete
 }: ProductTableProps) {
   return (
-    <div className="min-h-[320px] flex-1 overflow-auto rounded-lg border">
+    <div className="min-h-[20rem] flex-1 overflow-auto rounded-lg border">
       <Table className="min-w-full table-auto">
         <TableHeader>
           <TableRow>
             <TableHead className="whitespace-nowrap">Código de barras</TableHead>
-            <TableHead className="max-w-[200px]">Nombre</TableHead>
+            <TableHead className="max-w-[12.5rem]">Nombre</TableHead>
             <TableHead className="text-right whitespace-nowrap">Precio (con IVA)</TableHead>
             <TableHead className="text-center whitespace-nowrap">Stock / Unidad</TableHead>
             <TableHead className="whitespace-nowrap">Categoría</TableHead>
@@ -54,7 +54,7 @@ export function ProductTable({
                 <TableCell className="font-medium whitespace-nowrap">{product.barcode}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2 truncate">
-                    <span className="truncate max-w-[150px]" title={product.name}>{product.name}</span>
+                    <span className="truncate max-w-[9.375rem]" title={product.name}>{product.name}</span>
                     {(typeof product.discount === 'number' && product.discount > 0) && (
                       <Badge
                         className="bg-red-500 hover:bg-red-600 text-white font-bold px-2 py-1 text-xs animate-pulse flex-shrink-0"

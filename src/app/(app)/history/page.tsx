@@ -119,9 +119,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       </div>
 
       {/* Table fills the remaining height */}
-      <div className="min-h-[280px] flex-1 overflow-auto rounded-lg border">
+      <div className="min-h-[17.5rem] flex-1 overflow-auto rounded-lg border">
         {history.rows.length === 0 ? (
-          <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
+          <div className="flex h-full min-h-[15rem] flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
             <ReceiptText className="h-10 w-10 opacity-40" />
             <p>No hay ventas para los filtros seleccionados.</p>
           </div>

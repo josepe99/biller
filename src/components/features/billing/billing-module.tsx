@@ -229,7 +229,7 @@ export default function BillingModule() {
   return (
     <div className="h-full min-h-0">
       {/* One surface, two zones: products (left) | totals (right). No nested cards. */}
-      <div className="flex min-h-full flex-col overflow-hidden rounded-lg border bg-card lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-h-full flex-col overflow-hidden rounded-lg border bg-card lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_21.25rem]">
         <section className="flex min-h-0 flex-1 flex-col lg:border-r">
           <BillingHeader
             isViewing={!!viewing}

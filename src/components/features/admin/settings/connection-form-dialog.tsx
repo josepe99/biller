@@ -350,7 +350,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
               'Configuración (JSON)',
               <Textarea
                 id="conn-json"
-                className={cn('min-h-[120px] font-mono text-xs', show('json') && invalidInput)}
+                className={cn('min-h-[7.5rem] font-mono text-xs', show('json') && invalidInput)}
                 placeholder='{ "host": "192.168.0.10", "port": 9100 }'
                 value={json}
                 disabled={saving}

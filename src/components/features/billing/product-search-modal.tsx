@@ -122,7 +122,7 @@ export default function ProductSearchModal({
             />
             <ScanButton onScan={setModalSearchTerm} className="h-11 w-11 p-0" />
           </div>
-          <div className="h-[50dvh] min-h-[260px] overflow-y-auto rounded-md border">
+          <div className="h-[50dvh] min-h-[16.25rem] overflow-y-auto rounded-md border">
             {filteredModalProducts.length === 0 && !loading ? (
               <p className="py-8 text-center text-muted-foreground">
                 {modalSearchTerm.length > 0 ? 'No se encontraron productos.' : 'Escribe para buscar productos.'}

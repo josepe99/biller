@@ -213,8 +213,8 @@ export function SaleDetailClient({
         </div>
 
         {/* Body: items (left, scrolls) | invoice data and totals (right) */}
-        <div className="grid min-h-[320px] flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-lg border">
+        <div className="grid min-h-[20rem] flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_23.75rem]">
+          <section className="flex min-h-[17.5rem] min-w-0 flex-col overflow-hidden rounded-lg border">
             <SaleInvoiceItems items={items} />
           </section>
 

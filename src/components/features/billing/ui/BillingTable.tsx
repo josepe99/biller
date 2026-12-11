@@ -103,7 +103,7 @@ export function BillingTable({
 }: BillingTableProps) {
   if (items.length === 0) {
     return (
-      <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
+      <div className="flex min-h-[13.75rem] flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground">
         <ScanLine className="h-10 w-10 opacity-40" />
         <p className="text-sm">
           {isCurrentSale
@@ -115,16 +115,16 @@ export function BillingTable({
   }
 
   return (
-    <div className="min-h-[220px] flex-1 overflow-auto">
+    <div className="min-h-[13.75rem] flex-1 overflow-auto">
       <table className="w-full text-sm">
         <thead>
           <tr>
-            <th className={`${th} hidden w-[110px] md:table-cell`}>Código</th>
+            <th className={`${th} hidden w-[6.875rem] md:table-cell`}>Código</th>
             <th className={th}>Artículo</th>
-            <th className={`${th} w-[120px] text-right`}>Importe</th>
-            <th className={`${th} hidden w-[56px] text-center sm:table-cell`}>IVA</th>
-            <th className={`${th} w-[150px] text-center`}>Cant.</th>
-            <th className={`${th} w-[48px]`} aria-label="Quitar" />
+            <th className={`${th} w-[7.5rem] text-right`}>Importe</th>
+            <th className={`${th} hidden w-[3.5rem] text-center sm:table-cell`}>IVA</th>
+            <th className={`${th} w-[9.375rem] text-center`}>Cant.</th>
+            <th className={`${th} w-[3rem]`} aria-label="Quitar" />
           </tr>
         </thead>
         <tbody className="divide-y">
