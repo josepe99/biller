@@ -66,7 +66,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   // Managers can browse any cashier; everyone else only sees their own sales
   const canPickCashier = permissions.some((p) => p === 'sales:read' || p === 'sales:manage')
   const cashierParam = first(sp.cashier)
-  const cashier = canPickCashier ? (cashierParam ?? currentUserId ?? 'all') : (currentUserId ?? '')
+  // Without query params every filter defaults to "all" (cashier included)
+  const cashier = canPickCashier ? (cashierParam || 'all') : (currentUserId ?? '')
 
   const q = first(sp.q)?.trim() ?? ''
   const statusParam = first(sp.status) ?? ''

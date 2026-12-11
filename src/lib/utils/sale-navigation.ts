@@ -15,17 +15,18 @@ export function isValidDate(value: unknown): value is string {
 /** `/history/001-001-0000012?cashier=<id|all>&date=2026-12-08` (filters are kept while navigating). */
 export function buildSaleLink(saleNumber: string, filters: Partial<SaleReviewFilters> = {}): string {
   const params = new URLSearchParams()
-  if (filters.cashier) params.set('cashier', filters.cashier)
+  // "all" is the default, so it isn't written in the URL
+  if (filters.cashier && filters.cashier !== ALL_CASHIERS) params.set('cashier', filters.cashier)
   if (filters.date) params.set('date', filters.date)
   const qs = params.toString()
   return `/history/${encodeURIComponent(saleNumber)}${qs ? `?${qs}` : ''}`
 }
 
 /** Back link of the invoice page: the history list with the same cashier / day filters. */
-export function buildHistoryLink(filters: Partial<SaleReviewFilters> = {}, currentUserId?: string | null): string {
+export function buildHistoryLink(filters: Partial<SaleReviewFilters> = {}): string {
   const params = new URLSearchParams()
-  // The history list defaults to "me", so only a different cashier is written
-  if (filters.cashier && filters.cashier !== currentUserId) params.set('cashier', filters.cashier)
+  // The history list defaults to "all", so only a specific cashier is written
+  if (filters.cashier && filters.cashier !== ALL_CASHIERS) params.set('cashier', filters.cashier)
   if (filters.date) params.set('date', filters.date)
   const qs = params.toString()
   return `/history${qs ? `?${qs}` : ''}`

@@ -27,10 +27,10 @@ export default async function SaleDetailPage({
   const sale = await getSaleBySaleNumber(saleNumber);
   if (!sale) return notFound();
 
-  // Review filters: default to the logged-in manager/cashier; editable from the UI (kept in the URL).
+  // Review filters: default to every cashier; editable from the UI (kept in the URL).
   const currentUserId = await getCurrentUserId();
   const cashierParam = first(query.cashier);
-  const cashier = cashierParam || currentUserId || ALL_CASHIERS;
+  const cashier = cashierParam || ALL_CASHIERS;
   const dateParam = first(query.date);
   const date = isValidDate(dateParam) ? dateParam : '';
 

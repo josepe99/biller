@@ -43,8 +43,8 @@ export function HistoryFilters({ q, status, date, cashier, cashiers, canPickCash
     if (values.q.trim()) params.set('q', values.q.trim())
     if (values.status) params.set('status', values.status)
     if (values.date) params.set('date', values.date)
-    // "me" is the default, so it isn't written in the URL; "all" is explicit
-    if (canPickCashier && values.cashier && values.cashier !== currentUserId) params.set('cashier', values.cashier)
+    // "all" is the default, so it isn't written in the URL; a specific cashier is explicit
+    if (canPickCashier && values.cashier && values.cashier !== 'all') params.set('cashier', values.cashier)
     // Rows per page survives filter changes (the page itself goes back to 1)
     const pageSize = new URLSearchParams(window.location.search).get('pageSize')
     if (pageSize) params.set('pageSize', pageSize)
@@ -65,7 +65,7 @@ export function HistoryFilters({ q, status, date, cashier, cashiers, canPickCash
   }, [search])
 
   const isDefault =
-    !q && !status && !date && (!canPickCashier || cashier === (currentUserId ?? ''))
+    !q && !status && !date && (!canPickCashier || cashier === 'all')
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">

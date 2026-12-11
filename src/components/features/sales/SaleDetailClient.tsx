@@ -168,7 +168,7 @@ export function SaleDetailClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <Button asChild variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Volver al historial">
-              <Link href={buildHistoryLink(filters, currentUserId)} title="Volver al historial">
+              <Link href={buildHistoryLink(filters)} title="Volver al historial">
                 <ArrowLeft className="h-5 w-5" />
               </Link>
             </Button>
