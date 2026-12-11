@@ -16,12 +16,15 @@ type CashRegisterContextType = {
   cashRegister: any;
   setCashRegister: Dispatch<SetStateAction<any>>;
   checkout?: any;
+  /** True once the active cash register lookup finished (found or not). */
+  cashRegisterLoaded?: boolean;
 };
 
 const CashRegisterContext = createContext<CashRegisterContextType>({
   cashRegister: null,
   setCashRegister: () => { },
   checkout: null,
+  cashRegisterLoaded: false,
 });
 
 
@@ -31,6 +34,7 @@ export function CashRegisterProvider({ children }: { children: ReactNode }) {
 
   // Nuevo estado para checkout
   const [checkout, setCheckout] = useState<any>(null);
+  const [cashRegisterLoaded, setCashRegisterLoaded] = useState(false);
 
   useEffect(() => {
     const fetchActiveCash = async () => {
@@ -42,13 +46,15 @@ export function CashRegisterProvider({ children }: { children: ReactNode }) {
       } catch {
         setCashRegister(null);
         setCheckout(null);
+      } finally {
+        setCashRegisterLoaded(true);
       }
     };
     fetchActiveCash();
   }, [user?.id]);
 
   return (
-    <CashRegisterContext.Provider value={{ cashRegister, setCashRegister, checkout }}>
+    <CashRegisterContext.Provider value={{ cashRegister, setCashRegister, checkout, cashRegisterLoaded }}>
       {children}
     </CashRegisterContext.Provider>
   );

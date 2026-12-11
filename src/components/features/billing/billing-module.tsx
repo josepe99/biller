@@ -28,7 +28,7 @@ import { useEffect, useRef, useState } from 'react'
 
 export default function BillingModule() {
   const { user } = useAuth()
-  const { checkout, cashRegister } = useCashRegister()
+  const { checkout, cashRegister, cashRegisterLoaded } = useCashRegister()
   const [searchTerm, setSearchTerm] = useState('')
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
 
@@ -165,6 +165,7 @@ export default function BillingModule() {
   // Main search logic (remains here, as it's UI orchestration)
   // Exact barcode match adds straight to the cart; otherwise open the search modal.
   const searchByCode = async (rawTerm: string) => {
+    if (!cashRegister) return
     const term = parseScannedCode(rawTerm)
     if (!term) {
       setIsSearchModalOpen(true)
@@ -183,6 +184,9 @@ export default function BillingModule() {
   }
 
   const handleMainSearch = () => searchByCode(searchTerm)
+
+  // The sale is saved on the open cash register: without one, products can't be loaded
+  const canSell = !!cashRegister && !viewing
 
   const handleProductSelection = (product: Product) => {
     addProductToCart(product)
@@ -246,14 +250,19 @@ export default function BillingModule() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleMainSearch()}
                 className="h-9 pl-8"
-                disabled={!!viewing}
+                disabled={!canSell}
               />
             </div>
-            <ScanButton onScan={searchByCode} disabled={!!viewing} className="h-9 w-9 p-0" />
-            <Button onClick={handleMainSearch} disabled={!!viewing} className="h-9 bg-orange-500 px-3 hover:bg-orange-600">
+            <ScanButton onScan={searchByCode} disabled={!canSell} className="h-9 w-9 p-0" />
+            <Button onClick={handleMainSearch} disabled={!canSell} className="h-9 bg-orange-500 px-3 hover:bg-orange-600">
               Buscar
             </Button>
           </div>
+          {cashRegisterLoaded && !cashRegister && !viewing && (
+            <p role="status" className="border-b bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              Abre una caja para empezar a vender: la venta en curso se guarda en la caja abierta.
+            </p>
+          )}
           <BillingTable
             items={displayData.items}
             isCurrentSale={displayData.isCurrentSale}
