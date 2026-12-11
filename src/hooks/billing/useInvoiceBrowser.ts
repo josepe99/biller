@@ -38,8 +38,11 @@ export function useInvoiceBrowser(initialViewing: SaleView | null) {
     if (!viewing) return loadSaleView(null)
     if (viewing.previous) return loadSaleView(viewing.previous)
   }
+  // From the newest invoice there is nothing after it but the sale being built: go back to it
   const goNext = () => {
-    if (viewing?.next) return loadSaleView(viewing.next)
+    if (!viewing) return
+    if (viewing.next) return loadSaleView(viewing.next)
+    setViewing(null)
   }
   const goCurrent = () => setViewing(null)
 
@@ -61,7 +64,8 @@ export function useInvoiceBrowser(initialViewing: SaleView | null) {
     viewing,
     navLoading,
     canGoPrevious: viewing ? !!viewing.previous : !noMoreBefore,
-    canGoNext: !!viewing?.next,
+    // Always possible while browsing: the last step returns to the current sale
+    canGoNext: !!viewing,
     goPrevious,
     goNext,
     goCurrent,
