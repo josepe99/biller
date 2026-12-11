@@ -5,7 +5,8 @@ import { useCustomerManager } from '@/hooks/billing/useCustomerManager'
 import { usePaymentManager } from '@/hooks/billing/usePaymentManager'
 import { useInvoiceManager } from '@/hooks/billing/useInvoiceManager'
 import { useCartManager } from '@/hooks/billing/useCartManager'
-import { createSaleAction } from '@/lib/actions/saleActions'
+import { setSaleDraftCustomerAction } from '@/lib/actions/saleDraftActions'
+import { AdminAuthorizationDialog } from './ui/AdminAuthorizationDialog'
 import { Card, CardContent } from '@/components/ui/card'
 import { getProductByBarcodeAction } from '@/lib/actions/productActions'
 import { getSaleViewAction, type SaleView } from '@/lib/actions/saleActions'
@@ -31,24 +32,51 @@ export default function BillingModule() {
   const [searchTerm, setSearchTerm] = useState('')
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
 
-  // Cart logic
+  // Customer logic
+  const {
+    customerRuc,
+    setCustomerRuc,
+    customerInfo,
+    setCustomerInfo,
+    handleCustomerRucChange,
+    resetCustomer
+  } = useCustomerManager()
+
+  // Cart logic: persisted on the server as a DRAFT sale, restored after a reload
+  const savedCustomerId = useRef<string | null>(null)
   const {
     cart,
     addProductToCart,
     handleQuantityChange,
     handleRemoveItem,
+    pendingRemoval,
+    confirmRemoval,
+    cancelRemoval,
     resetCart,
     lastAddedProductId,
     cartTotals
-  } = useCartManager()
+  } = useCartManager({
+    enabled: !!cashRegister,
+    onDraftLoaded: (draft) => {
+      savedCustomerId.current = draft.customer?.id ?? null
+      if (draft.customer) {
+        setCustomerRuc(draft.customer.ruc ?? '')
+        setCustomerInfo(draft.customer)
+      }
+    },
+  })
 
-  // Customer logic
-  const {
-    customerRuc,
-    customerInfo,
-    handleCustomerRucChange,
-    resetCustomer
-  } = useCustomerManager()
+  // Keep the draft's customer in sync (only real changes; no empty draft for "no customer")
+  useEffect(() => {
+    if (!cashRegister) return
+    const id: string | null = customerInfo?.id ?? null
+    if (id === savedCustomerId.current) return
+    if (!id && cart.length === 0) return
+    savedCustomerId.current = id
+    setSaleDraftCustomerAction(id).then((res) => {
+      if (!res.ok) toast({ title: 'No se pudo guardar el cliente', description: res.message, variant: 'destructive' })
+    })
+  }, [customerInfo?.id, cashRegister]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Invoice logic
   const {
@@ -125,10 +153,6 @@ export default function BillingModule() {
   } = usePaymentManager({
     user,
     checkout,
-    cart,
-    customerInfo,
-    currentInvoiceNumber,
-    cartTotals,
     handleGenerateInvoiceNumber,
     resetCart,
     resetCustomer
@@ -251,13 +275,15 @@ export default function BillingModule() {
             setIsPaymentModalOpen={setIsPaymentModalOpen}
             isCancelModalOpen={isCancelModalOpen}
             setIsCancelModalOpen={setIsCancelModalOpen}
-            handleConfirmPayment={(payments) => handleConfirmPayment(payments, createSaleAction)}
+            handleConfirmPayment={handleConfirmPayment}
             handleConfirmCancel={handleConfirmCancel}
             currentInvoiceNumber={currentInvoiceNumber}
             formatParaguayanCurrency={formatParaguayanCurrency}
           />
         </aside>
       </div>
+
+      <AdminAuthorizationDialog request={pendingRemoval} onConfirm={confirmRemoval} onCancel={cancelRemoval} />
 
       <ProductSearchModal
         isOpen={isSearchModalOpen}

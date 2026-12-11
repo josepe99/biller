@@ -14,8 +14,8 @@ Branch: feat/persistent-sale-drafts · Delivery: ask-on-risk · Test runner: non
 
 - [x] T1 — S2, S4: schema (`DRAFT`, SaleItem audit fields) + shared non-draft filter applied to every sale read. Route: inline.
 - [x] T2 — S1, S2: draft server actions (get/create draft, add/update item, set customer) + charge converts draft to COMPLETED with real number. Route: inline.
-- [ ] T3 — S1: client cart hook backed by the draft (optimistic UI, restore on reload). Route: inline.
-- [ ] T4 — S3: admin-password authorization action + delete dialog in the cart, audited soft delete. Route: inline.
+- [x] T3 — S1: client cart hook backed by the draft (optimistic UI, restore on reload). Route: inline.
+- [x] T4 — S3: admin-password authorization action + delete dialog in the cart, audited soft delete. Route: inline.
 
 ## Log
 
@@ -24,3 +24,4 @@ Branch: feat/persistent-sale-drafts · Delivery: ask-on-risk · Test runner: non
 - L3 (user, verbatim): "Ok, haremos lo siguiente, tu haz el cambio mientras, yo ya elimine todo de la base de datos"
 - L4: Branch created; CodeGraph initialized; read-only explorer mapping the sale flow.
 - L5: T1 done: `LIVE_SALE`/`LIVE_ITEMS` (src/lib/constants/sale-filters.ts) applied to every sale read (sale, creditNote, checkout, reports, invoice email, inactivity); DRAFT hidden from report status options. T2 done: SaleDraftController + saleDraftActions (user and register resolved server-side; prices computed server-side; lowering/removing = audited soft delete + replacement line; charge = Mongo transaction with atomic invoiceSequence increment). Evidence: `prisma validate` OK; `tsc --noEmit` error set identical to base commit (pre-existing errors only, same files and counts).
+- L6: T3+T4 done: useCartManager backed by the draft (optimistic, ordered server calls, restore + customer restore on load); payment charges the draft server-side; AdminAuthorizationDialog for every decrease/removal; quantity input now commits on blur/Enter (typing "15" over "5" no longer passes through a decrease). Evidence: tsc error set identical to base; temporary e2e script against the dev DB (cleaned up): 12/12 PASS (S1 restore, S2 placeholder + charge numbering 467→468, S3 wrong/missing password refused, audited soft delete deletedById/requestedById, lockout after 5 failures, S4 draft hidden from history/lookup/DRAFT filter); GET / with a temporary cashier session → 200, no new log errors. Not done: cancel-whole-sale has no UI today (unreachable before this change too).

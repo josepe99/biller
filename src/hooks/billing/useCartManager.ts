@@ -1,15 +1,89 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   calculateItemDetails,
   calculateCartTotals
 } from '@/lib/utils/cart-calculations'
 import { Product, CartItem } from '@/lib/types'
-import { useState } from 'react'
+import {
+  addSaleDraftItemAction,
+  getSaleDraftAction,
+  setSaleDraftItemQuantityAction,
+  type DraftResult,
+} from '@/lib/actions/saleDraftActions'
+import type { DraftView } from '@/lib/controllers/saleDraft.controller'
+import { toast } from '@/hooks/use-toast'
 
+/** A removal (or quantity decrease) waiting for an admin password. */
+export interface PendingRemoval {
+  productId: string
+  name: string
+  fromQuantity: number
+  toQuantity: number // 0 = remove the product
+}
 
+const toCart = (view: DraftView | null): CartItem[] =>
+  (view?.items ?? []).map((i) => ({ ...i.product, ...calculateItemDetails(i.product, i.quantity) }))
 
-export function useCartManager() {
+/**
+ * POS cart backed by the server-side DRAFT sale: every change is saved as it happens, so a reload
+ * restores the cart. Changes apply optimistically; server calls run one at a time (in order), and
+ * the server's answer replaces the local cart once nothing else is pending.
+ * Lowering a quantity or removing a product needs an admin password (see `pendingRemoval`).
+ */
+export function useCartManager({
+  enabled,
+  onDraftLoaded,
+}: {
+  /** Only with an open cash register (the draft belongs to it). */
+  enabled: boolean
+  /** Called once with the restored draft (e.g. to restore the customer). */
+  onDraftLoaded?: (draft: DraftView) => void
+}) {
   const [cart, setCart] = useState<CartItem[]>([])
   const [lastAddedProductId, setLastAddedProductId] = useState<string | null>(null)
+  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
+
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const pending = useRef(0)
+  const onLoadedRef = useRef(onDraftLoaded)
+  onLoadedRef.current = onDraftLoaded
+
+  const reload = useCallback(async () => {
+    const res = await getSaleDraftAction()
+    if (res.ok) {
+      setCart(toCart(res.data))
+      return res.data
+    }
+    return null
+  }, [])
+
+  // Restore the open draft after a reload
+  useEffect(() => {
+    if (!enabled) return
+    reload().then((draft) => { if (draft) onLoadedRef.current?.(draft) })
+  }, [enabled, reload])
+
+  /** Runs server calls in order; applies the server's cart when the queue is idle. */
+  const enqueue = (call: () => Promise<DraftResult<DraftView>>) => {
+    pending.current += 1
+    const task = queue.current.then(async () => {
+      const res = await call().catch(() => null)
+      pending.current -= 1
+      if (res?.ok) {
+        if (pending.current === 0) setCart(toCart(res.data))
+      } else {
+        toast({
+          title: 'No se pudo guardar el cambio',
+          description: res?.message ?? 'Sin conexión con el servidor.',
+          variant: 'destructive',
+        })
+        if (pending.current === 0) await reload() // back to what the server really has
+      }
+      return res
+    })
+    queue.current = task
+    return task
+  }
 
   const addProductToCart = (product: Product) => {
     setCart(prevCart => {
@@ -27,39 +101,53 @@ export function useCartManager() {
     })
     setLastAddedProductId(product.id)
     setTimeout(() => setLastAddedProductId(null), 1000)
+    enqueue(() => addSaleDraftItemAction(product.id, 1))
   }
 
   const handleQuantityChange = (id: string, newQuantity: number) => {
-    setCart(prevCart => {
-      const itemToUpdate = prevCart.find(item => item.id === id)
-      if (!itemToUpdate) return prevCart
-      if (newQuantity <= 0) {
-        return prevCart.filter(item => item.id !== id)
-      } else {
-        return prevCart.map(item =>
-          item.id === id
-            ? { ...item, ...calculateItemDetails(itemToUpdate, newQuantity) }
-            : item
-        )
-      }
-    })
+    const item = cart.find(i => i.id === id)
+    if (!item || newQuantity === item.quantity) return
+    if (newQuantity < item.quantity) {
+      // Removing units from the sale: ask for an admin password first
+      setPendingRemoval({ productId: id, name: item.name, fromQuantity: item.quantity, toQuantity: Math.max(newQuantity, 0) })
+      return
+    }
+    setCart(prev => prev.map(i => (i.id === id ? { ...i, ...calculateItemDetails(i, newQuantity) } : i)))
+    enqueue(() => setSaleDraftItemQuantityAction(id, newQuantity))
   }
 
-  const handleRemoveItem = (id: string) => {
-    setCart(prevCart => prevCart.filter(item => item.id !== id))
+  const handleRemoveItem = (id: string) => handleQuantityChange(id, 0)
+
+  /** Sends the pending removal with the admin password. Returns an error message, or null when done. */
+  const confirmRemoval = async (adminPassword: string): Promise<string | null> => {
+    if (!pendingRemoval) return null
+    const { productId, toQuantity } = pendingRemoval
+    const res = await queue.current.then(() =>
+      setSaleDraftItemQuantityAction(productId, toQuantity, adminPassword)
+    ).catch(() => null)
+    if (!res?.ok) return res?.message ?? 'Sin conexión con el servidor.'
+    setCart(toCart(res.data))
+    setPendingRemoval(null)
+    return null
   }
 
+  const cancelRemoval = () => setPendingRemoval(null)
+
+  /** Clears the local cart (after charging, the draft is already a completed sale). */
   const resetCart = () => setCart([])
 
   const cartTotals = calculateCartTotals(cart)
 
   return {
     cart,
-    setCart,
     addProductToCart,
     handleQuantityChange,
     handleRemoveItem,
+    pendingRemoval,
+    confirmRemoval,
+    cancelRemoval,
     resetCart,
+    reloadCart: reload,
     lastAddedProductId,
     cartTotals
   }

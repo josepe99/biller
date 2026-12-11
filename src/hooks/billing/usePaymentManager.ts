@@ -1,12 +1,10 @@
 import { useState } from "react";
+import { chargeSaleDraftAction } from "@/lib/actions/saleDraftActions";
+import { toast } from "@/hooks/use-toast";
 
 export function usePaymentManager({
   user,
   checkout,
-  cart,
-  customerInfo,
-  currentInvoiceNumber,
-  cartTotals,
   handleGenerateInvoiceNumber,
   resetCart,
   resetCustomer,
@@ -14,51 +12,20 @@ export function usePaymentManager({
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 
+  /**
+   * Charges the persisted draft: the server assigns the real invoice number, computes the totals
+   * from the saved items and records the payments (nothing about the sale is trusted from here).
+   */
   const handleConfirmPayment = async (
-    payments: { method: string; amount: number; voucherIdentifier?: string }[],
-    createSaleAction: any
+    payments: { method: string; amount: number; voucherIdentifier?: string }[]
   ) => {
     if (!user || !checkout) return;
-    const { subtotalWithoutIva, totalIvaAmount, total, discountTotal } = cartTotals;
-    const saleData = {
-      sale: {
-        saleNumber: currentInvoiceNumber,
-        total: total,
-        subtotal: subtotalWithoutIva,
-        tax: totalIvaAmount,
-        discount: discountTotal ?? 0,
-        status: "COMPLETED",
-        userId: user.id,
-        customerId: customerInfo?.id,
-        checkoutId: checkout.id,
-        cashRegisterId: checkout.cashRegisterId,
-        notes: "",
-      },
-      items: cart.map((item: any) => ({
-        quantity: item.quantity,
-        unitPrice: item.unitPriceWithIVA,
-        total: item.lineTotalWithIVA,
-        productId: item.id,
-        // Keep the pre-discount price so past invoices can show old + new price
-        listPrice: item.price,
-        discountPercent: item.discountPercent ?? 0,
-      })),
-      payments: payments.map((p) => {
-        const paymentObj: any = {
-          paymentMethod: p.method,
-          movement: "INCOME",
-          amount: p.amount,
-          userId: user.id,
-          checkoutId: checkout.id,
-          cashRegisterId: checkout.cashRegisterId,
-        };
-        if (p.voucherIdentifier) {
-          paymentObj.voucherIdentifier = p.voucherIdentifier;
-        }
-        return paymentObj;
-      }),
-    };
-    await createSaleAction(saleData);
+    const res = await chargeSaleDraftAction(payments);
+    if (!res.ok) {
+      toast({ title: "No se pudo cobrar", description: res.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Venta cobrada", description: `Factura ${res.data.saleNumber}` });
     resetCart();
     resetCustomer();
     setIsPaymentModalOpen(false);

@@ -17,7 +17,7 @@ const MAX_QUANTITY = 99999;
 
 /**
  * [-] [ input ] [+]. The input can be typed freely (it may be empty while typing without
- * removing the item); valid numbers apply immediately, an empty/invalid value reverts on blur.
+ * removing the item); a valid number applies on blur/Enter, an empty/invalid value reverts.
  * Minimum is 1: use the trash button to remove a line.
  */
 function QuantityStepper({
@@ -56,13 +56,14 @@ function QuantityStepper({
         readOnly={readOnly}
         tabIndex={readOnly ? -1 : undefined}
         onFocus={e => e.target.select()}
-        onChange={e => {
-          const digits = e.target.value.replace(/\D/g, '');
-          setDraft(digits);
-          const parsed = parseInt(digits, 10);
-          if (!isNaN(parsed) && parsed >= 1) commit(parsed);
+        onChange={e => setDraft(e.target.value.replace(/\D/g, ''))}
+        onBlur={() => {
+          // Applied when leaving the field (or Enter), not per keystroke: typing "15" over "5"
+          // must not go through "1" (a decrease, which asks for an admin password).
+          const parsed = parseInt(draft ?? '', 10);
+          if (!isNaN(parsed) && parsed >= 1 && parsed !== current) commit(parsed);
+          setDraft(null);
         }}
-        onBlur={() => setDraft(null)}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
         className="h-8 w-14 px-1 text-center"
         aria-label="Cantidad"
