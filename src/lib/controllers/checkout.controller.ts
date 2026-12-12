@@ -1,4 +1,4 @@
-import { CheckoutDatasource } from '@/lib/datasources/checkout.datasource';
+import { CheckoutDatasource, type CheckoutPageParams } from '@/lib/datasources/checkout.datasource';
 import { BaseController } from './base.controller';
 
 export class CheckoutController extends BaseController<CheckoutDatasource> {
@@ -10,6 +10,10 @@ export class CheckoutController extends BaseController<CheckoutDatasource> {
 
   getList() {
     return this.checkoutDatasource.getList();
+  }
+
+  getPage(params: CheckoutPageParams = {}) {
+    return this.checkoutDatasource.getPage(params);
   }
 
   getAllCheckouts() {

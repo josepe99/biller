@@ -1,6 +1,9 @@
 "use server"
 
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller';
+import type { CashRegisterPageParams } from '@/lib/datasources/cashRegister.datasource';
+import { getServerPermissions } from '@/lib/utils/server-auth';
+import { buildPage, normalizePagination } from '@/lib/utils/pagination';
 
 const controller = new CashRegisterController();
 
@@ -8,9 +11,20 @@ export async function getAllCashRegisters() {
 	return await controller.getAll();
 }
 
-/** Paginated open/close history: `{ items, totalCount, page, pageSize, totalPages }`. */
-export async function getCashRegistersPage(params: { page?: number; pageSize?: number } = {}) {
-	return await controller.getPage(params);
+/** Paginated open/close history (optional status / name filter): `{ items, totalCount, page, pageSize, totalPages }`. */
+export async function getCashRegistersPage(params: CashRegisterPageParams = {}) {
+	// Permissions come from the session cookie: without read access the list is empty
+	const perms = await getServerPermissions();
+	if (!perms.includes('cashRegister:read') && !perms.includes('cashRegister:manage')) {
+		const { page, pageSize } = normalizePagination(params);
+		return buildPage([], 0, page, pageSize);
+	}
+	return await controller.getPage({
+		page: params.page,
+		pageSize: params.pageSize,
+		search: params.search,
+		status: params.status === 'OPEN' || params.status === 'CLOSED' ? params.status : undefined,
+	});
 }
 
 export async function getCashRegisterById(id: string) {

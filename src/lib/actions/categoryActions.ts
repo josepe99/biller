@@ -4,9 +4,12 @@ import { categoryController } from '@/lib/controllers/category.controller';
 import {
   CreateCategoryData,
   UpdateCategoryData,
-  CategoryFilters
+  CategoryFilters,
+  CategoryPageParams
 } from '@/lib/datasources/category.datasource';
 import { AuthController } from '@/lib/controllers/auth.controller';
+import { getServerPermissions } from '@/lib/utils/server-auth';
+import { buildPage, normalizePagination } from '@/lib/utils/pagination';
 
 const authController = new AuthController();
 
@@ -20,6 +23,19 @@ export async function getCategoriesAction(sessionId: string, filters: CategoryFi
   } catch (error) {
     return [];
   }
+}
+
+/**
+ * Paginated categories (`?search=`, `?status=active|deleted`). The user is resolved from the
+ * session cookie on the server; an unauthorized caller gets an empty page.
+ */
+export async function getCategoriesPageAction(params: CategoryPageParams = {}) {
+  const perms = await getServerPermissions();
+  if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
+    const { page, pageSize } = normalizePagination(params);
+    return buildPage([], 0, page, pageSize);
+  }
+  return await categoryController.getPage(params);
 }
 
 export async function getCategoryByIdAction(sessionId: string, id: string) {

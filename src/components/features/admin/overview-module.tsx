@@ -1,6 +1,6 @@
 "use client"
 
-import { Settings, Users, Tag, BarChart, Receipt, FileText } from 'lucide-react'
+import { Settings, Users, Tag, BarChart, Receipt } from 'lucide-react'
 import { GsIcon } from '@/components/ui/gs-icon'
 import { useAuth } from '@/components/auth/auth-provider'
 import Link from 'next/link'
@@ -28,7 +28,6 @@ const ENTRIES: Entry[] = [
   { href: '/admin/categories', title: 'Categorías', description: 'Organizar productos.', icon: <Tag className={icon} />, anyOf: ['categories:manage'] },
   { href: '/admin/roles', title: 'Roles', description: 'Crear y editar roles de usuario.', icon: <Users className={icon} />, anyOf: ['roles:manage'] },
   { href: '/admin/reports', title: 'Reportes', description: 'Productos más vendidos, cajeros top.', icon: <BarChart className={icon} />, anyOf: ['reports:manage'] },
-  { href: '/admin/invoices', title: 'Facturas', description: 'Historial de ventas y comprobantes.', icon: <FileText className={icon} />, anyOf: ['sales:manage', 'sales:read'] },
   { href: '/admin/credit-notes', title: 'Notas de crédito', description: 'Devoluciones y ajustes.', icon: <Receipt className={icon} />, anyOf: ['creditNotes:manage', 'creditNotes:read'] },
   { href: '/admin/checkouts', title: 'Cajas', description: 'Administrar cajas y turnos.', icon: <GsIcon circled className={icon} />, anyOf: ['cashRegister:manage', 'cashRegister:read'] },
 ]

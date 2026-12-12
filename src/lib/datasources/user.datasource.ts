@@ -1,5 +1,6 @@
 import { User, Prisma, UserRole } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination'
 
 export interface CreateUserData {
   email: string
@@ -22,6 +23,23 @@ export interface UserFilters {
   includeDeleted?: boolean
   search?: string
   role?: UserRole
+}
+
+export type UserStatusFilter = 'active' | 'inactive'
+
+export interface UserPageParams extends PaginationParams {
+  /** Partial, case-insensitive match on name or email */
+  search?: string
+  /** active = not deactivated (default); inactive = soft deleted */
+  status?: UserStatusFilter
+}
+
+/** A user as sent to the browser: never includes the password hash */
+export type SafeUser = Omit<User, 'password'>
+
+export interface UserPage extends Paginated<SafeUser> {
+  /** Totals per status for the filter tabs (both honour `search`) */
+  counts: { active: number; inactive: number }
 }
 
 export interface UserSelectFields {
@@ -88,6 +106,40 @@ export class UserDatasource {
         orderBy: { createdAt: 'desc' },
       })
     }
+  }
+
+  /**
+   * One page of users for the admin list, filtered by status and search, plus per-status totals
+   */
+  async getPage(params: UserPageParams = {}): Promise<UserPage> {
+    const { page, pageSize, skip, take } = normalizePagination(params)
+    const search = params.search?.trim()
+    const searchWhere: Prisma.UserWhereInput = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { email: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {}
+    const activeWhere: Prisma.UserWhereInput = { ...searchWhere, deletedAt: null }
+    const inactiveWhere: Prisma.UserWhereInput = { ...searchWhere, deletedAt: { not: null } }
+    const where = params.status === 'inactive' ? inactiveWhere : activeWhere
+
+    const [users, active, inactive] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+      prisma.user.count({ where: activeWhere }),
+      prisma.user.count({ where: inactiveWhere }),
+    ])
+    // Never send password hashes to the browser
+    const items: SafeUser[] = users.map(({ password: _password, ...safe }) => safe)
+    const totalCount = params.status === 'inactive' ? inactive : active
+    return { ...buildPage(items, totalCount, page, pageSize), counts: { active, inactive } }
   }
 
   /**

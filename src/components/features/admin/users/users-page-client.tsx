@@ -9,21 +9,21 @@ import {
   UserListItem,
 } from "@/components/features/admin/users/types";
 import { mapRolesResponse, mapUsersResponse } from "@/components/features/admin/users/user-mappers";
-import { UsersStatusTabs, type UsersView } from "@/components/features/admin/users/components/users-status-tabs";
 import {
   createUserAction,
-  getAllUsersAction,
   restoreUserAction,
   softDeleteUserAction,
   updateUserAction,
 } from "@/lib/actions/userActions";
 import { UsersTableSection } from "@/components/features/admin/users/users-table-section";
 import { UserDeleteDialog } from "@/components/features/admin/users/user-delete-dialog";
-import { UsersHeader } from "@/components/features/admin/users/users-header";
+import { UsersHeaderAction } from "@/components/features/admin/users/users-header";
+import { AdminListPage } from "@/components/features/admin/shared/admin-list-page";
+import { AdminFilterTabs } from "@/components/features/admin/shared/components/admin-filter-tabs";
+import type { Paginated } from "@/lib/utils/pagination";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserRole } from "@prisma/client";
-import { TablePagination, useClientPagination } from "@/components/ui/table-pagination";
 
 const PERMISSION_CREATE = "users:create";
 const PERMISSION_UPDATE = "users:update";
@@ -31,15 +31,21 @@ const PERMISSION_DELETE = "users:delete";
 const PERMISSION_READ = "users:read";
 const PERMISSION_MANAGE = "users:manage";
 
+export type UsersStatus = "active" | "inactive";
+
 interface UsersPageClientProps {
-  /** Loaded on the server (includes inactive users; password hashes already stripped) */
-  initialUsers: unknown;
+  /** Current page loaded on the server from the URL (password hashes already stripped) */
+  users: Paginated<unknown> & { counts: { active: number; inactive: number } };
+  /** `?status=` filter: active (default) or inactive (deactivated) users */
+  status: UsersStatus;
+  /** `?search=` value (name or email) */
+  search: string;
   initialRoles: unknown;
   /** Permissions resolved on the server from the session */
   permissions: string[];
 }
 
-export function UsersPageClient({ initialUsers, initialRoles, permissions }: UsersPageClientProps) {
+export function UsersPageClient({ users, status, search, initialRoles, permissions }: UsersPageClientProps) {
   const router = useRouter();
 
   const canManage = permissions.includes(PERMISSION_MANAGE);
@@ -51,15 +57,13 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
     canManage || permissions.includes(PERMISSION_DELETE);
   const canRead = canManage || permissions.includes(PERMISSION_READ);
 
-  const [users, setUsers] = useState<UserListItem[]>(() => mapUsersResponse(initialUsers));
-  // Primary view = active users; inactive (deactivated) users live in their own tab.
-  const [view, setView] = useState<UsersView>("active");
-  const activeUsers = useMemo(() => users.filter((u) => !u.deletedAt), [users]);
-  const inactiveUsers = useMemo(() => users.filter((u) => !!u.deletedAt), [users]);
-  const visibleUsers = view === "active" || inactiveUsers.length === 0 ? activeUsers : inactiveUsers;
-  const { pageItems: pagedUsers, paginationProps } = useClientPagination(visibleUsers, { resetKey: view });
+  // The server owns the list (URL pagination, search and status); rows are revived here
+  const list = useMemo<Paginated<UserListItem>>(
+    () => ({ ...users, items: mapUsersResponse(users.items) }),
+    [users],
+  );
+  const showInactive = status === "inactive";
   const [roles] = useState<RoleOption[]>(() => mapRolesResponse(initialRoles));
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserListItem | null>(null);
@@ -73,20 +77,9 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
   const [userToDelete, setUserToDelete] = useState<UserListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const refreshUsers = async () => {
-    setLoading(true);
-    try {
-      const usersResponse = await getAllUsersAction({ includeDeleted: true });
-      setUsers(mapUsersResponse(usersResponse));
-    } catch {
-      setError("Error al cargar usuarios.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleBack = () => {
-    router.push("/admin");
+  // Re-render the server page so the current page, counts and filters stay in sync
+  const refreshUsers = () => {
+    router.refresh();
   };
 
   const handleModalChange = (open: boolean) => {
@@ -143,7 +136,7 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
         });
       }
 
-      await refreshUsers();
+      refreshUsers();
       handleModalChange(false);
     } catch {
       setError("Error al guardar el usuario.");
@@ -162,7 +155,7 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
     }
     try {
       await restoreUserAction(user.id);
-      await refreshUsers();
+      refreshUsers();
     } catch {
       setError("Error al reactivar el usuario.");
     }
@@ -181,7 +174,7 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
     setIsDeleting(true);
     try {
       await softDeleteUserAction(userToDelete.id);
-      await refreshUsers();
+      refreshUsers();
       handleDeleteDialogChange(false);
     } catch {
       setError("Error al eliminar el usuario.");
@@ -191,35 +184,39 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
   };
 
   return (
-    <div className="flex flex-col p-3">
-      <UsersHeader
-        canCreate={canCreate}
-        onBack={handleBack}
-        onCreateClick={handleCreateClick}
-      />
-
-      <UsersStatusTabs
-        view={view}
-        onChange={setView}
-        activeCount={activeUsers.length}
-        inactiveCount={inactiveUsers.length}
-      />
-
-      <UsersTableSection
-        loading={loading}
-        error={error}
-        users={pagedUsers}
-        showInactive={view === "inactive" && inactiveUsers.length > 0}
+    <>
+      <AdminListPage
+        backwardHref="/admin"
+        header={{ title: "Usuarios" }}
+        action={<UsersHeaderAction canCreate={canCreate} onCreateClick={handleCreateClick} />}
+        filters={
+          <AdminFilterTabs
+            param="status"
+            value={status}
+            ariaLabel="Estado de usuarios"
+            options={[
+              { value: "active", label: "Activos", count: users.counts.active },
+              { value: "inactive", label: "Inactivos", count: users.counts.inactive },
+            ]}
+          />
+        }
+        search={{ value: search, placeholder: "Buscar por nombre o email" }}
+        list={list}
+        noun="usuario"
         canRead={canRead}
-        canUpdate={canUpdate}
-        canDelete={canDelete}
-        onEdit={handleEditUser}
-        onDeleteRequest={handleDeleteRequest}
-        onRestore={handleRestore}
-      />
-      {canRead && !loading && visibleUsers.length > 0 && (
-        <TablePagination {...paginationProps} noun="usuario" />
-      )}
+        error={error}
+      >
+        <UsersTableSection
+          users={list.items}
+          showInactive={showInactive}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          emptyState={search ? "Ningún usuario coincide con la búsqueda." : undefined}
+          onEdit={handleEditUser}
+          onDeleteRequest={handleDeleteRequest}
+          onRestore={handleRestore}
+        />
+      </AdminListPage>
       <UserFormDialog
         open={isUserModalOpen}
         onOpenChange={handleModalChange}
@@ -234,6 +231,6 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
         onConfirm={handleConfirmDelete}
         isDeleting={isDeleting}
       />
-    </div>
+    </>
   );
 }

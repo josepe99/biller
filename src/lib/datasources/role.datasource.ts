@@ -1,5 +1,12 @@
 // Role Datasource - CRUD (except delete), with permissions management
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
+import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
+
+export interface RolePageParams extends PaginationParams {
+  /** Partial, case-insensitive match on name or description */
+  search?: string;
+}
 
 export class RoleDatasource {
   // Get all roles (sin permisos)
@@ -8,6 +15,38 @@ export class RoleDatasource {
       where: { deletedAt: null },
       orderBy: { name: 'asc' },
     });
+  }
+
+  // One page of active roles with their active permissions, filtered by search
+  async getPage(params: RolePageParams = {}) {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const search = params.search?.trim();
+    const where: Prisma.RoleWhereInput = {
+      deletedAt: null,
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { description: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const [roles, totalCount] = await Promise.all([
+      prisma.role.findMany({
+        where,
+        include: { rolePermissions: { where: { deletedAt: null }, include: { permission: true } } },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+      prisma.role.count({ where }),
+    ]);
+    const items = roles.map(({ rolePermissions, ...role }) => ({
+      ...role,
+      permissions: rolePermissions.map((rp) => rp.permission),
+    }));
+    return buildPage(items, totalCount, page, pageSize);
   }
 
   // Get a single role by id (sin permisos)

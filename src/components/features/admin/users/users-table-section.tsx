@@ -15,10 +15,9 @@ import { UserTableRow } from "./components/user-table-row";
 import { UsersTableSkeleton } from "./components/users-table-skeleton";
 
 interface UsersTableSectionProps {
-  loading: boolean;
-  error: string | null;
+  /** Shows a skeleton instead of the rows */
+  loading?: boolean;
   users: UserListItem[];
-  canRead: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   /** true when listing inactive (deactivated) users */
@@ -31,11 +30,13 @@ interface UsersTableSectionProps {
   onRestore?: (user: UserListItem) => void;
 }
 
+/**
+ * Users table. Rendered inside `AdminListPage`, which owns the error message and the
+ * permission check; the table grows with its rows (no inner scroll).
+ */
 export function UsersTableSection({
-  loading,
-  error,
+  loading = false,
   users,
-  canRead,
   canUpdate,
   canDelete,
   showInactive = false,
@@ -47,11 +48,10 @@ export function UsersTableSection({
   const columns = 4;
 
   return (
-    <div className="rounded-lg border">
-      {error && <div className="p-3 text-sm text-red-500">{error}</div>}
+    <>
       {loading ? (
         <UsersTableSkeleton />
-      ) : canRead ? (
+      ) : (
         <Table>
           <TableHeader>
             <TableRow>
@@ -92,11 +92,7 @@ export function UsersTableSection({
             )}
           </TableBody>
         </Table>
-      ) : (
-        <div className="p-3 text-sm text-muted-foreground">
-          No tienes permiso para ver los usuarios.
-        </div>
       )}
-    </div>
+    </>
   );
 }

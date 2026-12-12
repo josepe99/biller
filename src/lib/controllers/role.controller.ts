@@ -1,5 +1,5 @@
 // Role Controller - CRUD (except delete), with permissions management
-import { RoleDatasource } from '@/lib/datasources/role.datasource';
+import { RoleDatasource, type RolePageParams } from '@/lib/datasources/role.datasource';
 import { PermissionDatasource } from '../datasources/permission.datasource';
 
 export class RoleController {
@@ -23,6 +23,11 @@ export class RoleController {
       })
     );
     return rolesWithPermissions;
+  }
+
+  // One page of roles (with permissions) for the admin list
+  async getPage(params: RolePageParams = {}) {
+    return this.roleDatasource.getPage(params);
   }
 
   // Get a single role by id, with permissions

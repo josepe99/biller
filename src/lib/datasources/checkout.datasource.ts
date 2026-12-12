@@ -2,6 +2,13 @@ import { Checkout, CheckoutSummary, CheckoutWithSales } from '@/lib/types';
 import { BaseDatasource } from '@/lib/datasources/base.datasource';
 import { prisma } from '@/lib/prisma';
 import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters';
+import { Prisma } from '@prisma/client';
+import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
+
+export interface CheckoutPageParams extends PaginationParams {
+  /** Partial, case-insensitive match on name or description */
+  search?: string;
+}
 
 export class CheckoutDatasource extends BaseDatasource<'checkout'> {
   constructor() {
@@ -17,6 +24,34 @@ export class CheckoutDatasource extends BaseDatasource<'checkout'> {
         name: 'asc',
       },
     });
+  }
+
+  /** One page of live checkouts (principal first, then by name) for the admin list. */
+  async getPage(params: CheckoutPageParams = {}) {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const search = params.search?.trim();
+    const where: Prisma.CheckoutWhereInput = {
+      deletedAt: null,
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { description: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const [items, totalCount] = await Promise.all([
+      prisma.checkout.findMany({
+        where,
+        select: { id: true, name: true, description: true, isPrincipal: true },
+        orderBy: [{ isPrincipal: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+      prisma.checkout.count({ where }),
+    ]);
+    return buildPage(items, totalCount, page, pageSize);
   }
 
   async getAllCheckouts(): Promise<CheckoutSummary[]> {

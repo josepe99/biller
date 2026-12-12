@@ -5,6 +5,7 @@ import {
   CreateUserData,
   UpdateUserData,
   UserFilters,
+  UserPageParams,
   UserSelectFields
 } from '@/lib/datasources/user.datasource'
 
@@ -85,6 +86,13 @@ export class UserController {
       console.error('Error fetching users:', error)
       return []
     }
+  }
+
+  /**
+   * One page of users (password hashes stripped) plus per-status totals
+   */
+  async getPage(params: UserPageParams = {}) {
+    return await userDatasource.getPage(params)
   }
 
   /**

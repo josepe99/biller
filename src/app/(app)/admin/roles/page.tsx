@@ -1,192 +1,72 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
-import { useAuth } from "@/components/auth/auth-provider";
-import {
-  getAllRolesAction,
-  createRoleAction,
-  updateRoleAction,
-} from "@/lib/actions/roleActions";
+import { getRolesPageAction } from "@/lib/actions/roleActions";
 import { getAllPermissions } from "@/lib/actions/permissionActions";
-import { RolesHeader } from "@/components/features/admin/roles/roles-header";
-import { RolesTableSection } from "@/components/features/admin/roles/roles-table-section";
+import { buildPage, parsePositiveInt } from "@/lib/utils/pagination";
 import {
-  RoleFormDialog,
-  RoleFormValues,
-} from "@/components/features/admin/roles/role-form-dialog";
-import {
+  accessFor,
+  getServerPermissions,
+  getServerSessionId,
+} from "@/lib/utils/server-auth";
+import { RolesPageClient } from "@/components/features/admin/roles/roles-page-client";
+import type {
   PermissionOption,
   RoleWithPermissions,
 } from "@/components/features/admin/roles/types";
 
-const PERMISSION_CREATE = "roles:create";
-const PERMISSION_UPDATE = "roles:update";
-const PERMISSION_READ = "roles:read";
+// Read at request time: this page queries MongoDB and must not be prerendered.
+export const dynamic = "force-dynamic";
 
-export default function RolesPage() {
-  const router = useRouter();
-  const { permissions, sessionId } = useAuth();
+type SearchParams = {
+  page?: string | string[];
+  pageSize?: string | string[];
+  search?: string | string[];
+};
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-  const canCreate =
-    permissions.includes(PERMISSION_CREATE) ||
-    permissions.includes("roles:manage");
-  const canUpdate =
-    permissions.includes(PERMISSION_UPDATE) ||
-    permissions.includes("roles:manage");
-  const canRead =
-    permissions.includes(PERMISSION_READ) ||
-    permissions.includes("roles:manage");
+export default async function RolesPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const query = await searchParams;
+  const search = first(query.search) ?? "";
 
-  const [roles, setRoles] = useState<RoleWithPermissions[]>([]);
-  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
-  const [editingRole, setEditingRole] = useState<RoleWithPermissions | null>(
-    null
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [allPermissions, setAllPermissions] = useState<PermissionOption[]>([]);
+  const permissions = await getServerPermissions();
+  const access = accessFor(permissions, "roles");
+  const canRead = access.read || permissions.includes("roles:get");
+  const canCreate = access.create;
+  const canUpdate = access.update;
 
-  useEffect(() => {
-    if (!sessionId) return;
-    setLoading(true);
-    Promise.all([
-      getAllRolesAction(sessionId, true),
-      // The permission catalog is only needed to create or edit roles.
-      getAllPermissions(sessionId).catch(() => []),
-    ])
-      .then(([rolesResponse, permissionsResponse]) => {
-        setRoles(
-          rolesResponse.map((role: RoleWithPermissions) => ({
-            ...role,
-            description: role.description ?? undefined,
-          }))
-        );
-        setAllPermissions(permissionsResponse);
-        setError(null);
-      })
-      .catch(() => setError("Error al cargar roles o permisos"))
-      .finally(() => setLoading(false));
-  }, [sessionId]);
+  let list = buildPage<RoleWithPermissions>([], 0, 1, parsePositiveInt(query.pageSize) ?? 20);
+  let loadError: string | null = null;
+  let allPermissions: PermissionOption[] = [];
 
-  const handleBack = () => {
-    router.push("/admin");
-  };
-
-  const handleModalChange = (open: boolean) => {
-    setIsRoleModalOpen(open);
-    if (!open) {
-      setEditingRole(null);
-    }
-  };
-
-  const handleCreateClick = () => {
-    setEditingRole(null);
-    setIsRoleModalOpen(true);
-  };
-
-  const handleEditRole = (role: RoleWithPermissions) => {
-    setEditingRole(role);
-    setIsRoleModalOpen(true);
-  };
-
-  const handleSubmitRole = async ({
-    name,
-    description,
-    permissions,
-  }: RoleFormValues) => {
-    setError(null);
+  if (canRead) {
     try {
-      if (editingRole) {
-        if (!canUpdate) {
-          setError("No tienes permisos para actualizar roles.");
-          return;
-        }
-
-        const previousPermissions =
-          editingRole.permissions?.map((permission) => permission.id) ?? [];
-        const permissionsToAdd = permissions.filter(
-          (permissionId) => !previousPermissions.includes(permissionId)
-        );
-        const permissionsToRemove = previousPermissions.filter(
-          (permissionId) => !permissions.includes(permissionId)
-        );
-
-        const updated = await updateRoleAction(sessionId!, editingRole.id, {
-          name,
-          description,
-          permissionsToAdd,
-          permissionsToRemove,
-        });
-
-        if (updated && typeof updated.id === "string") {
-          setRoles((prev) =>
-            prev.map((role) =>
-              role.id === updated.id
-                ? {
-                    ...role,
-                    ...updated,
-                    description: updated.description ?? undefined,
-                  }
-                : role
-            )
-          );
-        } else {
-          setError("Error: El rol actualizado no es válido.");
-          return;
-        }
-      } else {
-        if (!canCreate) {
-          setError("No tienes permisos para crear roles.");
-          return;
-        }
-
-        const created = await createRoleAction(sessionId!, {
-          name,
-          description,
-          permissionsToAdd: permissions,
-        });
-
-        if (created && typeof created.id === "string") {
-          setRoles((prev) => [
-            { ...created, description: created.description ?? undefined },
-            ...prev,
-          ]);
-        } else {
-          setError("Error: El rol creado no es válido.");
-          return;
-        }
-      }
-
-      handleModalChange(false);
+      list = await getRolesPageAction({
+        page: parsePositiveInt(query.page),
+        pageSize: parsePositiveInt(query.pageSize),
+        search,
+      });
     } catch {
-      setError("Error al guardar el rol");
+      loadError = "Error al cargar roles";
     }
-  };
+  }
+
+  if (canCreate || canUpdate) {
+    // The permission catalog is only needed to create or edit roles.
+    const sessionId = await getServerSessionId();
+    allPermissions = sessionId ? await getAllPermissions(sessionId).catch(() => []) : [];
+  }
 
   return (
-    <div className="h-full flex flex-col p-3">
-      <RolesHeader
-        canCreate={canCreate}
-        onBack={handleBack}
-        onCreateClick={handleCreateClick}
-      />
-      <RolesTableSection
-        loading={loading}
-        error={error}
-        roles={roles}
-        canRead={canRead}
-        canUpdate={canUpdate}
-        onEdit={handleEditRole}
-      />
-      <RoleFormDialog
-        open={isRoleModalOpen}
-        onOpenChange={handleModalChange}
-        allPermissions={allPermissions}
-        editingRole={editingRole}
-        onSubmit={handleSubmitRole}
-      />
-    </div>
+    <RolesPageClient
+      list={list}
+      search={search}
+      allPermissions={allPermissions}
+      canRead={canRead}
+      canCreate={canCreate}
+      canUpdate={canUpdate}
+      loadError={loadError}
+    />
   );
 }

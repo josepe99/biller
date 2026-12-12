@@ -1,6 +1,6 @@
 import { BaseDatasource } from './base.datasource';
 import { prisma } from '@/lib/prisma';
-import { CreditNoteStatus } from '@prisma/client';
+import { CreditNoteStatus, type Prisma } from '@prisma/client';
 import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
 import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters';
 
@@ -22,6 +22,32 @@ interface CreateCreditNoteInput {
   items: CreditNoteItemInput[];
 }
 
+export interface CreditNotePageParams extends PaginationParams {
+  /** Partial, case-insensitive match on note number, sale number, customer name or RUC */
+  search?: string;
+  status?: CreditNoteStatus;
+}
+
+/** Same fields the credit note search has always covered. */
+function searchWhere(term: string): Prisma.CreditNoteWhereInput {
+  return {
+    OR: [
+      { creditNoteNumber: { contains: term, mode: 'insensitive' } },
+      { sale: { saleNumber: { contains: term, mode: 'insensitive' } } },
+      {
+        sale: {
+          customer: {
+            OR: [
+              { name: { contains: term, mode: 'insensitive' } },
+              { ruc: { contains: term, mode: 'insensitive' } },
+            ],
+          },
+        },
+      },
+    ],
+  };
+}
+
 export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
   constructor() {
     super('creditNote');
@@ -39,7 +65,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
             customer: true,
           },
         },
-        issuedBy: true,
+        issuedBy: { select: { id: true, name: true } }, // never the password hash
         items: {
           include: {
             product: true,
@@ -50,10 +76,15 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
     });
   }
 
-  /** One page of credit notes (newest first) with the total count for the pager. */
-  async getPageDetailed(params: PaginationParams = {}) {
+  /** One page of credit notes (newest first), optionally searched / filtered, with the total count for the pager. */
+  async getPageDetailed(params: CreditNotePageParams = {}) {
     const { page, pageSize, skip, take } = normalizePagination(params);
-    const where = { deletedAt: null };
+    const term = params.search?.trim();
+    const where: Prisma.CreditNoteWhereInput = {
+      deletedAt: null,
+      ...(params.status ? { status: params.status } : {}),
+      ...(term ? searchWhere(term) : {}),
+    };
     const [items, totalCount] = await Promise.all([
       prisma.creditNote.findMany({
         where,
@@ -62,7 +93,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
         take,
         include: {
           sale: { include: { customer: true } },
-          issuedBy: true,
+          issuedBy: { select: { id: true, name: true } }, // never the password hash
           items: { include: { product: true, saleItem: true } },
         },
       }),
@@ -81,7 +112,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
             saleItems: { where: LIVE_ITEMS },
           },
         },
-        issuedBy: true,
+        issuedBy: { select: { id: true, name: true } }, // never the password hash
         items: {
           include: {
             product: true,
@@ -95,32 +126,12 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
   async search(term: string, limit = 20) {
     const query = term.trim();
     return prisma.creditNote.findMany({
-      where: {
-        deletedAt: null,
-        OR: [
-          { creditNoteNumber: { contains: query, mode: 'insensitive' } },
-          {
-            sale: {
-              saleNumber: { contains: query, mode: 'insensitive' },
-            },
-          },
-          {
-            sale: {
-              customer: {
-                OR: [
-                  { name: { contains: query, mode: 'insensitive' } },
-                  { ruc: { contains: query, mode: 'insensitive' } },
-                ],
-              },
-            },
-          },
-        ],
-      },
+      where: { deletedAt: null, ...searchWhere(query) },
       orderBy: { issuedAt: 'desc' },
       take: limit,
       include: {
         sale: { include: { customer: true } },
-        issuedBy: true,
+        issuedBy: { select: { id: true, name: true } }, // never the password hash
       },
     });
   }
@@ -151,7 +162,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
       },
       include: {
         sale: { include: { customer: true } },
-        issuedBy: true,
+        issuedBy: { select: { id: true, name: true } }, // never the password hash
         items: {
           include: {
             product: true,
@@ -231,7 +242,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
       },
       include: {
         sale: { include: { customer: true } },
-        issuedBy: true,
+        issuedBy: { select: { id: true, name: true } }, // never the password hash
         items: {
           include: {
             product: true,

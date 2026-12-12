@@ -1,6 +1,10 @@
 "use server";
 
 import { CheckoutController } from "@/lib/controllers/checkout.controller";
+import type { CheckoutPageParams } from "@/lib/datasources/checkout.datasource";
+import { getServerPermissions } from "@/lib/utils/server-auth";
+import { buildPage, normalizePagination } from "@/lib/utils/pagination";
+import { canListCheckouts } from "@/lib/constants/checkout-permissions";
 
 const checkoutController = new CheckoutController();
 
@@ -34,4 +38,14 @@ export async function deleteCheckout(id: string) {
 
 export async function getCheckoutList() {
   return await checkoutController.getList();
+}
+
+/** One page of checkouts for the admin list. Permissions come from the session cookie. */
+export async function getCheckoutsPageAction(params: CheckoutPageParams = {}) {
+  const perms = await getServerPermissions();
+  if (!canListCheckouts(perms)) {
+    const { page, pageSize } = normalizePagination(params);
+    return buildPage([], 0, page, pageSize);
+  }
+  return await checkoutController.getPage({ page: params.page, pageSize: params.pageSize, search: params.search });
 }

@@ -1,5 +1,5 @@
 import { Category } from '@prisma/client';
-import { CategoryDatasource, CreateCategoryData, UpdateCategoryData, CategoryFilters } from '@/lib/datasources/category.datasource';
+import { CategoryDatasource, CreateCategoryData, UpdateCategoryData, CategoryFilters, CategoryPageParams } from '@/lib/datasources/category.datasource';
 import { BaseController } from './base.controller';
 
 export interface CategoryResponse {
@@ -41,6 +41,10 @@ export class CategoryController extends BaseController<CategoryDatasource> {
     } catch (error) {
       return [];
     }
+  }
+
+  async getPage(params?: CategoryPageParams) {
+    return this.datasource.getPage(params);
   }
 
   async getById(id: string): Promise<Category | null> {

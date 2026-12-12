@@ -12,7 +12,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Edit } from "lucide-react";
-import { TablePagination, useClientPagination } from "@/components/ui/table-pagination";
 
 import { RoleWithPermissions } from "@/components/features/admin/roles/types";
 
@@ -35,10 +34,9 @@ export function RolesTableSection({
   emptyState,
   onEdit,
 }: RolesTableSectionProps) {
-  const { pageItems, paginationProps } = useClientPagination(roles);
-
   return (
-    <div className="flex-grow overflow-auto">
+    // Grows with its rows (no internal vertical scroll); pagination lives in the page layout.
+    <div className="overflow-x-auto">
       {error && <div className="text-red-500 mb-2">{error}</div>}
       {loading ? (
         <div className="space-y-2">
@@ -70,7 +68,7 @@ export function RolesTableSection({
                 </TableCell>
               </TableRow>
             ) : (
-              pageItems.map((role) => (
+              roles.map((role) => (
                 <TableRow key={role.id}>
                   <TableCell className="font-medium">{role.name}</TableCell>
                   <TableCell>{role.description}</TableCell>
@@ -94,9 +92,6 @@ export function RolesTableSection({
         <div className="text-sm text-muted-foreground">
           No tienes permiso para ver los roles.
         </div>
-      )}
-      {!loading && canRead && roles.length > 0 && (
-        <TablePagination {...paginationProps} noun="rol" />
       )}
     </div>
   );

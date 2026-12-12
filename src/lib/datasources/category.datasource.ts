@@ -1,5 +1,6 @@
 import { Category, Prisma } from '@prisma/client';
 import { BaseDatasource } from './base.datasource';
+import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination';
 
 export interface CreateCategoryData {
   name: string;
@@ -14,6 +15,13 @@ export interface UpdateCategoryData {
 export interface CategoryFilters {
   includeDeleted?: boolean;
   search?: string;
+}
+
+export interface CategoryPageParams extends PaginationParams {
+  /** Partial, case-insensitive match on the name */
+  search?: string;
+  /** `active` (default) = not soft-deleted, `deleted` = soft-deleted */
+  status?: 'active' | 'deleted';
 }
 
 export class CategoryDatasource extends BaseDatasource<'category'> {
@@ -38,6 +46,20 @@ export class CategoryDatasource extends BaseDatasource<'category'> {
       where,
       orderBy: { name: 'asc' },
     });
+  }
+
+  async getPage(params: CategoryPageParams = {}): Promise<Paginated<Category>> {
+    const { page, pageSize, skip, take } = normalizePagination(params);
+    const search = params.search?.trim();
+    const where: Prisma.CategoryWhereInput = {
+      deletedAt: params.status === 'deleted' ? { not: null } : null,
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
+    };
+    const [items, totalCount] = await Promise.all([
+      this.model.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip, take }),
+      this.model.count({ where }),
+    ]);
+    return buildPage(items as Category[], totalCount as number, page, pageSize);
   }
 
   async existsByName(name: string, excludeId?: string): Promise<boolean> {

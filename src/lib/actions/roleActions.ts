@@ -2,6 +2,8 @@
 
 import { RoleController } from '../controllers/role.controller';
 import { AuthController } from '../controllers/auth.controller';
+import type { RolePageParams } from '../datasources/role.datasource';
+import { getServerSessionId } from '../utils/server-auth';
 
 const roleController = new RoleController();
 const authController = new AuthController();
@@ -18,6 +20,20 @@ export async function getAllRolesAction(sessionId: string, withPermissions: bool
     throw new Error('Unauthorized');
   }
   return roleController.getAll(withPermissions);
+}
+
+/**
+ * One page of the admin roles list (optionally filtered by search).
+ * The session is resolved on the server from the cookie, never taken from the client.
+ */
+export async function getRolesPageAction(params: RolePageParams = {}) {
+  const sessionId = await getServerSessionId();
+  if (!sessionId) throw new Error('Unauthorized');
+  const perms = await authController.getPermissionsBySessionId(sessionId);
+  if (!['roles:read', 'roles:get', 'roles:manage'].some((p) => perms.includes(p))) {
+    throw new Error('Unauthorized');
+  }
+  return roleController.getPage({ page: params.page, pageSize: params.pageSize, search: params.search });
 }
 
 // Crear un rol (ahora usa permissionsToAdd)

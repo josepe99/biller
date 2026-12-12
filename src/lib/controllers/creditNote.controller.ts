@@ -1,12 +1,12 @@
 import { BaseController } from './base.controller';
-import { CreditNoteDatasource, creditNoteDatasource } from '@/lib/datasources/creditNote.datasource';
+import { CreditNoteDatasource, creditNoteDatasource, type CreditNotePageParams } from '@/lib/datasources/creditNote.datasource';
 
 export class CreditNoteController extends BaseController<CreditNoteDatasource> {
   constructor() {
     super(creditNoteDatasource);
   }
 
-  async getPageDetailed(params?: { page?: number; pageSize?: number }) {
+  async getPageDetailed(params?: CreditNotePageParams) {
     return this.datasource.getPageDetailed(params);
   }
 

@@ -1,7 +1,8 @@
 "use server"
 
 import { userController } from '@/lib/controllers/user.controller'
-import { CreateUserData, UpdateUserData, UserFilters, UserSelectFields } from '@/lib/datasources/user.datasource'
+import { CreateUserData, UpdateUserData, UserFilters, UserPageParams, UserSelectFields } from '@/lib/datasources/user.datasource'
+import { accessFor, getServerPermissions } from '@/lib/utils/server-auth'
 
 // CREATE
 export async function createUserAction(data: CreateUserData) {
@@ -13,6 +14,24 @@ export async function getAllUsersAction(filters: UserFilters = {}) {
   const users = await userController.getAll(filters)
   // Never send password hashes to the browser
   return users.map(({ password: _password, ...safe }) => safe)
+}
+
+// READ PAGE (admin list)
+/**
+ * Paginated users for the admin list. The session is resolved on the server from the cookie;
+ * requires `users:read` or `users:manage`.
+ */
+export async function getUsersPageAction(params: UserPageParams = {}) {
+  const permissions = await getServerPermissions()
+  if (!accessFor(permissions, 'users').read) {
+    throw new Error('No tienes permisos para ver los usuarios.')
+  }
+  return await userController.getPage({
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search,
+    status: params.status === 'inactive' ? 'inactive' : 'active',
+  })
 }
 
 // READ BY ID

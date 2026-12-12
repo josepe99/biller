@@ -1,4 +1,4 @@
-import { CashRegisterDatasource } from '@/lib/datasources/cashRegister.datasource';
+import { CashRegisterDatasource, type CashRegisterPageParams } from '@/lib/datasources/cashRegister.datasource';
 import { CashRegister, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
@@ -9,7 +9,7 @@ export class CashRegisterController {
     this.cashRegisterDatasource = new CashRegisterDatasource();
   }
 
-  async getPage(params?: { page?: number; pageSize?: number }) {
+  async getPage(params?: CashRegisterPageParams) {
     return this.cashRegisterDatasource.getPage(params);
   }
 
