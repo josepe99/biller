@@ -20,8 +20,8 @@ export async function isInvoiceEmailConfiguredAction(): Promise<boolean> {
 }
 
 /**
- * Invoice email, steps 1-2 only (sending is not built yet): if the customer has an email, gets the
- * INVOICE template and returns the html/text/recipients ready to send. Otherwise `ready: false`.
+ * Builds (does not send) the invoice email: if the customer has an email, gets the INVOICE template and
+ * returns the subject/html/text/recipients. Sending happens after a sale is charged (`sendInvoiceEmail`).
  */
 export async function prepareInvoiceEmailAction(saleNumber: string) {
   if (!(await cookies()).get('sessionId')?.value) {

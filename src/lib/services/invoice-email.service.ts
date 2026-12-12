@@ -14,13 +14,9 @@ export type PreparedInvoiceEmail =
       ready: true
       /** Customer email + the template's default destinations (deduplicated) */
       to: string[]
+      subject: string
       html: string
       text: string
-      /**
-       * Not built yet: the legal (DNIT) invoice still has to be attached.
-       * See docs/pendings.md ("Invoice by email").
-       */
-      attachments: never[]
     }
   | { ready: false; reason: InvoiceEmailSkipReason }
 
@@ -134,5 +130,7 @@ export async function prepareInvoiceEmail(saleNumber: string): Promise<PreparedI
     new Set([customerEmail, ...(template.to ?? [])].map((email) => email.trim()).filter(Boolean)),
   )
 
-  return { ready: true, to, html, text, attachments: [] }
+  const subject = business.name ? `Factura ${sale.saleNumber} - ${business.name}` : `Factura ${sale.saleNumber}`
+
+  return { ready: true, to, subject, html, text }
 }

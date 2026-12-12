@@ -2,12 +2,14 @@
 
 import { CustomError } from '@/lib/error/custom-error'
 import { cookies } from 'next/headers'
+import { after } from 'next/server'
 import { SessionController } from '@/lib/controllers/session.controller'
 import {
   SaleDraftController,
   type DraftPayment,
   type DraftView,
 } from '@/lib/controllers/saleDraft.controller'
+import { sendInvoiceEmail } from '@/lib/services/invoice-email-sender.service'
 
 /**
  * Server actions of the persisted POS cart (DRAFT sale). They return a result instead of throwing,
@@ -55,5 +57,19 @@ export async function setSaleDraftCustomerAction(customerId: string | null) {
 }
 
 export async function chargeSaleDraftAction(payments: DraftPayment[]) {
-  return run((c) => c.charge(payments))
+  const result = await run((c) => c.charge(payments))
+  if (result.ok) {
+    const { saleNumber } = result.data
+    // After the response: the cashier never waits for the email, and a failed send keeps the sale
+    after(async () => {
+      try {
+        const sent = await sendInvoiceEmail(saleNumber)
+        if (sent.status === 'failed') console.error(`[invoice-email] ${saleNumber} not sent:`, sent.failures)
+        else if (sent.status === 'skipped') console.info(`[invoice-email] ${saleNumber} skipped: ${sent.reason}`)
+      } catch (error) {
+        console.error(`[invoice-email] ${saleNumber} failed:`, error)
+      }
+    })
+  }
+  return result
 }

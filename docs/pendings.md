@@ -28,29 +28,26 @@ Open points that need information or decisions from outside the code. Update thi
 - [ ] Idempotency: avoid double charging if the cashier retries after a timeout.
 - [ ] Certification / homologation steps required by Bancard before going live.
 
-## 2. Invoice by email — notice only, sending not built
+## 2. Invoice by email — sent after "Confirmar pago"
 
-The home page and "Confirmar pago" show "la factura será enviada por correo" when the settings row `email_setting`
-(`{ "email": "...", "password": "..." }`) exists **and** the customer has an email. Nothing is sent yet.
+When a sale is charged (`chargeSaleDraftAction`), the invoice email is sent **after the response** (Next.js `after()`),
+so the cashier never waits and a failed send never undoes the sale. Only customers with an email receive it.
 
-- [ ] SMTP host/port/security for the mailbox (Gmail/Outlook/custom) and whether app passwords are used.
-- [ ] Email template (subject, body, business branding) and the PDF attachment (reuse the invoice PDF generator).
-- [ ] When to send: on confirm, after printing, or in a background queue with retries.
-- [ ] Failure handling: retry, and a way for the cashier to see/resend.
+- `sendInvoiceEmail(saleNumber)` (`src/lib/services/invoice-email-sender.service.ts`): builds the message with
+  `prepareInvoiceEmail`, attaches the same invoice PDF as "Descargar PDF" (`pdfController.generateInvoiceDetail`) and sends
+  it with `nodemailer` through `sendWithEmailFallback` (default EMAIL connection first, then the other ACTIVE ones).
+  Returns `sent` / `skipped` (with the reason) / `failed` (with each connection's error); results are only logged (`[invoice-email]`).
+- `prepareInvoiceEmail(saleNumber)` (`src/lib/services/invoice-email.service.ts`): only when the customer has an email ->
+  gets the `INVOICE` template by name -> fills the `{{placeholders}}` and returns `{ to, subject, html, text }`.
+  Subject: `Factura <saleNumber> - <business name>`. Otherwise `ready: false` (`NO_CUSTOMER_EMAIL` / `TEMPLATE_NOT_FOUND` / `SALE_NOT_FOUND`).
+- Connections live in the database (`Connection` model, NOT .env), edited in Settings -> "Lista de conexiones".
+- `EmailTemplate` model (`name` unique, e.g. `INVOICE`; `html`, `text`, `to[]` default recipients). Seeded with a default
+  `INVOICE` template (`src/lib/constants/email-templates.ts`); edits are kept on re-seed.
 
-**Already built (steps 1-2, nothing is sent yet)**
+Still pending:
 
-- Connections live in the database (`Connection` model, NOT .env): `type` (EMAIL / POS / PRINTER / OTHER), `name`, `config`,
-  `status` (ACTIVE / INACTIVE), `isDefault` (only one per type), `createdAt` / `updatedAt` / `deletedAt`.
-  The old settings rows `email_setting` / `pos_setting` are moved into it by the seed.
-  `sendWithEmailFallback(send)` (`src/lib/services/connections.service.ts`) tries the default EMAIL connection first and,
-  if it fails, the other ACTIVE ones. There is no admin screen for several connections yet (only the existing email / POS cards edit the default one).
-- `EmailTemplate` model (`name` unique, e.g. `INVOICE`; `html`, `text`, `to[]` default recipients, timestamps, soft delete).
-  Seeded with a default `INVOICE` template (`src/lib/constants/email-templates.ts`); edits are kept on re-seed.
-- `prepareInvoiceEmail(saleNumber)` (`src/lib/services/invoice-email.service.ts`, also `prepareInvoiceEmailAction`):
-  only when the customer has an email -> gets the template by name -> fills the `{{placeholders}}` and returns
-  `{ to, html, text }`. Otherwise it returns `ready: false` (`NO_CUSTOMER_EMAIL` / `TEMPLATE_NOT_FOUND` / `SALE_NOT_FOUND`).
-- Still missing: the actual SMTP send, calling it when a sale is confirmed, and a subject line (the model has no `subject` field yet).
+- [ ] Retry later when every connection fails (today it is only logged), and a way for the cashier to see / resend.
+- [ ] Editable subject in the template (the `EmailTemplate` model has no `subject` field).
 
 **Attach the legal (DNIT) invoice - not known how to do it yet**
 
@@ -58,7 +55,7 @@ The home page and "Confirmar pago" show "la factura será enviada por correo" wh
       **KuDE** (the printable PDF) and the signed **XML**, or the pre-printed invoice with **timbrado** that we only print.
 - [ ] If SIFEN: is it already issued by a provider / the DNIT e-kuatia API, or must this app generate and sign the XML (digital certificate, CDC code, QR)?
 - [ ] Where do we get the final document for a sale (provider API, stored file in MinIO, or generated locally) and how do we link it to the sale?
-- [ ] Attach the KuDE PDF (and optionally the XML) to the email in `prepareInvoiceEmail` (`attachments`, currently always empty).
+- [ ] Attach the KuDE PDF (and optionally the XML) instead of / next to the current invoice PDF in `sendInvoiceEmail`.
 - [ ] Decide what to send when the legal document is not available yet (send without it, wait, or retry later).
 
 ## 3. Security hardening for stored credentials
