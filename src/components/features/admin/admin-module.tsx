@@ -13,7 +13,7 @@ export default function AdminModule({ permissions }: { permissions?: string[] })
   }
 
   return (
-    <div>
+    <div className="p-3">
       <PageHeader title="Administración" subtitle="Gestiona el sistema, usuarios y reportes" />
       <OverviewModule onSelect={setAdminSubModule} permissions={permissions} />
     </div>

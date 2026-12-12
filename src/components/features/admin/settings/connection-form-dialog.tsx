@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { FieldError, invalidInput } from '@/components/ui/field-error'
+import { invalidInput } from '@/components/ui/field-error'
 import {
   Dialog,
   DialogContent,
@@ -26,12 +26,21 @@ import {
 import {
   CONNECTION_TYPES,
   CONNECTION_TYPE_LABELS,
-  smtpDefaultsFor,
   type ConnectionTypeName,
 } from '@/lib/constants/connections'
-import { POS_METHODS, POS_PROVIDER_LABELS } from '@/lib/constants/pos'
 import { SECRET_MASK } from '@/lib/utils/secrets'
 import { cn } from '@/lib/utils'
+import {
+  asObject,
+  buildConnectionConfig,
+  isEmail,
+  parseConfigJson,
+  text,
+  type ConnectionConfig,
+} from './connection-config'
+import { SettingsField } from './components/settings-field'
+import { ConnectionEmailFields } from './components/connection-email-fields'
+import { ConnectionPosFields } from './components/connection-pos-fields'
 
 export interface ConnectionFormValues {
   id?: string
@@ -51,11 +60,6 @@ interface Props {
   onSubmit: (values: ConnectionFormValues) => void
 }
 
-const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
-const asObject = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-const text = (value: unknown) => (typeof value === 'string' ? value : value == null ? '' : String(value))
-
 /** Create / edit a connection. Fields depend on the type; PRINTER and OTHER take free JSON. */
 export function ConnectionFormDialog({ open, onOpenChange, connection, saving, onSubmit }: Props) {
   const editing = !!connection
@@ -63,7 +67,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [isDefault, setIsDefault] = useState(false)
-  const [cfg, setCfg] = useState<Record<string, unknown>>({})
+  const [cfg, setCfg] = useState<ConnectionConfig>({})
   const [json, setJson] = useState('{}')
   const [submitted, setSubmitted] = useState(false)
 
@@ -96,23 +100,12 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
 
   const set = (key: string, value: unknown) => setCfg((prev) => ({ ...prev, [key]: value }))
   const usesJson = type === 'PRINTER' || type === 'OTHER'
+  const { value: parsedJson, error: jsonError } = usesJson ? parseConfigJson(json) : { value: {}, error: '' }
 
-  let jsonError = ''
-  let parsedJson: Record<string, unknown> = {}
-  if (usesJson) {
-    try {
-      const parsed = JSON.parse(json || '{}')
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) parsedJson = parsed
-      else jsonError = 'Debe ser un objeto JSON, por ejemplo { "host": "192.168.0.10" }.'
-    } catch {
-      jsonError = 'JSON no válido.'
-    }
-  }
-
+  const user = text(cfg.user).trim()
   const errors = {
     name: name.trim() ? '' : 'El nombre es obligatorio.',
-    user:
-      type !== 'EMAIL' ? '' : !text(cfg.user).trim() ? 'El correo es obligatorio.' : !isEmail(text(cfg.user).trim()) ? 'El correo no es válido.' : '',
+    user: type !== 'EMAIL' ? '' : !user ? 'El correo es obligatorio.' : !isEmail(user) ? 'El correo no es válido.' : '',
     password: type === 'EMAIL' && !text(cfg.password) && !passwordSet ? 'La contraseña es obligatoria.' : '',
     json: jsonError,
   }
@@ -122,48 +115,15 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
   const submit = () => {
     setSubmitted(true)
     if (hasErrors) return
-    let config: Record<string, unknown>
-    if (type === 'EMAIL') {
-      const user = text(cfg.user).trim()
-      const defaults = smtpDefaultsFor(user)
-      const port = Number(cfg.port)
-      config = {
-        ...stored,
-        host: text(cfg.host).trim() || defaults.host,
-        port: Number.isFinite(port) && port > 0 ? port : defaults.port,
-        secure: typeof cfg.secure === 'boolean' ? cfg.secure : defaults.secure,
-        user,
-        password: text(cfg.password) || (passwordSet ? SECRET_MASK : ''),
-        fromName: text(cfg.fromName).trim(),
-        fromEmail: text(cfg.fromEmail).trim(),
-      }
-    } else if (type === 'POS') {
-      const timeout = Number(cfg.timeoutSeconds)
-      config = {
-        enabled: true,
-        methods: Object.fromEntries(POS_METHODS.map((m) => [m, true])),
-        ...stored,
-        provider: text(cfg.provider) === 'bancard' ? 'bancard' : 'simulator',
-        environment: text(cfg.environment) === 'production' ? 'production' : 'sandbox',
-        baseUrl: text(cfg.baseUrl).trim(),
-        publicKey: text(cfg.publicKey).trim(),
-        terminalId: text(cfg.terminalId).trim(),
-        timeoutSeconds: Number.isFinite(timeout) && timeout > 0 ? timeout : 90,
-        privateKey: text(cfg.privateKey) || (privateKeySet ? SECRET_MASK : ''),
-      }
-    } else {
-      config = parsedJson
-    }
-    onSubmit({ id: connection?.id, type, name: name.trim(), description: description.trim(), isDefault, config })
+    onSubmit({
+      id: connection?.id,
+      type,
+      name: name.trim(),
+      description: description.trim(),
+      isDefault,
+      config: buildConnectionConfig(type, cfg, stored, parsedJson),
+    })
   }
-
-  const field = (id: string, label: string, node: React.ReactNode, error?: string) => (
-    <div className="space-y-1">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      {node}
-      <FieldError message={error} />
-    </div>
-  )
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
@@ -179,9 +139,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
 
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {field(
-              'conn-name',
-              'Nombre',
+            <SettingsField id="conn-name" label="Nombre" error={show('name')}>
               <Input
                 id="conn-name"
                 className={cn('h-9', show('name') && invalidInput)}
@@ -189,12 +147,9 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
                 value={name}
                 disabled={saving}
                 onChange={(e) => setName(e.target.value)}
-              />,
-              show('name'),
-            )}
-            {field(
-              'conn-type',
-              'Tipo',
+              />
+            </SettingsField>
+            <SettingsField id="conn-type" label="Tipo">
               <Select value={type} onValueChange={(v) => setType(v as ConnectionTypeName)} disabled={editing || saving}>
                 <SelectTrigger id="conn-type" className="h-9">
                   <SelectValue />
@@ -206,148 +161,26 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>,
-            )}
+              </Select>
+            </SettingsField>
           </div>
 
           {type === 'EMAIL' && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {field(
-                'conn-user',
-                'Correo (usuario)',
-                <Input
-                  id="conn-user"
-                  type="email"
-                  className={cn('h-9', show('user') && invalidInput)}
-                  placeholder="facturas@negocio.com.py"
-                  value={text(cfg.user)}
-                  disabled={saving}
-                  onChange={(e) => set('user', e.target.value)}
-                />,
-                show('user'),
-              )}
-              {field(
-                'conn-password',
-                `Contraseña${passwordSet ? ' · guardada' : ''}`,
-                <Input
-                  id="conn-password"
-                  type="password"
-                  autoComplete="new-password"
-                  className={cn('h-9', show('password') && invalidInput)}
-                  placeholder={passwordSet ? 'Dejar vacío para mantener la actual' : 'Contraseña o clave de aplicación'}
-                  value={text(cfg.password)}
-                  disabled={saving}
-                  onChange={(e) => set('password', e.target.value)}
-                />,
-                show('password'),
-              )}
-              {field(
-                'conn-host',
-                'Servidor SMTP (opcional)',
-                <Input
-                  id="conn-host"
-                  className="h-9"
-                  placeholder={smtpDefaultsFor(text(cfg.user)).host || 'smtp.gmail.com'}
-                  value={text(cfg.host)}
-                  disabled={saving}
-                  onChange={(e) => set('host', e.target.value)}
-                />,
-              )}
-              {field(
-                'conn-port',
-                'Puerto (opcional)',
-                <Input
-                  id="conn-port"
-                  type="number"
-                  className="h-9"
-                  placeholder="587"
-                  value={text(cfg.port)}
-                  disabled={saving}
-                  onChange={(e) => set('port', e.target.value)}
-                />,
-              )}
-              {field(
-                'conn-from',
-                'Nombre del remitente (opcional)',
-                <Input
-                  id="conn-from"
-                  className="h-9"
-                  placeholder="Mi Negocio"
-                  value={text(cfg.fromName)}
-                  disabled={saving}
-                  onChange={(e) => set('fromName', e.target.value)}
-                />,
-              )}
-              <div className="flex items-center gap-2 sm:mt-5">
-                <Switch
-                  id="conn-secure"
-                  checked={typeof cfg.secure === 'boolean' ? cfg.secure : smtpDefaultsFor(text(cfg.user)).secure}
-                  onCheckedChange={(v) => set('secure', v)}
-                  disabled={saving}
-                />
-                <Label htmlFor="conn-secure" className="text-sm">TLS directo (puerto 465)</Label>
-              </div>
-            </div>
+            <ConnectionEmailFields
+              cfg={cfg}
+              onChange={set}
+              errors={{ user: show('user'), password: show('password') }}
+              passwordSet={passwordSet}
+              disabled={saving}
+            />
           )}
 
           {type === 'POS' && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {field(
-                'conn-provider',
-                'Proveedor',
-                <Select
-                  value={text(cfg.provider) === 'bancard' ? 'bancard' : 'simulator'}
-                  onValueChange={(v) => set('provider', v)}
-                  disabled={saving}
-                >
-                  <SelectTrigger id="conn-provider" className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(POS_PROVIDER_LABELS) as (keyof typeof POS_PROVIDER_LABELS)[]).map((p) => (
-                      <SelectItem key={p} value={p}>{POS_PROVIDER_LABELS[p]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>,
-              )}
-              {field(
-                'conn-env',
-                'Ambiente',
-                <Select
-                  value={text(cfg.environment) === 'production' ? 'production' : 'sandbox'}
-                  onValueChange={(v) => set('environment', v)}
-                  disabled={saving}
-                >
-                  <SelectTrigger id="conn-env" className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sandbox">Pruebas (sandbox)</SelectItem>
-                    <SelectItem value="production">Producción</SelectItem>
-                  </SelectContent>
-                </Select>,
-              )}
-              {field('conn-baseurl', 'URL de la API', <Input id="conn-baseurl" className="h-9" value={text(cfg.baseUrl)} disabled={saving} onChange={(e) => set('baseUrl', e.target.value)} />)}
-              {field('conn-terminal', 'Terminal / comercio', <Input id="conn-terminal" className="h-9" value={text(cfg.terminalId)} disabled={saving} onChange={(e) => set('terminalId', e.target.value)} />)}
-              {field('conn-public', 'Clave pública', <Input id="conn-public" className="h-9" value={text(cfg.publicKey)} disabled={saving} onChange={(e) => set('publicKey', e.target.value)} />)}
-              {field(
-                'conn-private',
-                `Clave privada${privateKeySet ? ' · guardada' : ''}`,
-                <Input
-                  id="conn-private"
-                  type="password"
-                  autoComplete="new-password"
-                  className="h-9"
-                  placeholder={privateKeySet ? 'Dejar vacío para mantener la actual' : ''}
-                  value={text(cfg.privateKey)}
-                  disabled={saving}
-                  onChange={(e) => set('privateKey', e.target.value)}
-                />,
-              )}
-              {field('conn-timeout', 'Espera máxima (segundos)', <Input id="conn-timeout" type="number" className="h-9" placeholder="90" value={text(cfg.timeoutSeconds)} disabled={saving} onChange={(e) => set('timeoutSeconds', e.target.value)} />)}
-            </div>
+            <ConnectionPosFields cfg={cfg} onChange={set} privateKeySet={privateKeySet} disabled={saving} />
           )}
 
-          {usesJson &&
-            field(
-              'conn-json',
-              'Configuración (JSON)',
+          {usesJson && (
+            <SettingsField id="conn-json" label="Configuración (JSON)" error={show('json')}>
               <Textarea
                 id="conn-json"
                 className={cn('min-h-[7.5rem] font-mono text-xs', show('json') && invalidInput)}
@@ -355,15 +188,13 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
                 value={json}
                 disabled={saving}
                 onChange={(e) => setJson(e.target.value)}
-              />,
-              show('json'),
-            )}
-
-          {field(
-            'conn-desc',
-            'Descripción (opcional)',
-            <Input id="conn-desc" className="h-9" value={description} disabled={saving} onChange={(e) => setDescription(e.target.value)} />,
+              />
+            </SettingsField>
           )}
+
+          <SettingsField id="conn-desc" label="Descripción (opcional)">
+            <Input id="conn-desc" className="h-9" value={description} disabled={saving} onChange={(e) => setDescription(e.target.value)} />
+          </SettingsField>
 
           <div className="flex items-center gap-2">
             <Switch id="conn-default" checked={isDefault} onCheckedChange={setIsDefault} disabled={saving} />

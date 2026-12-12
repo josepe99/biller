@@ -1,10 +1,6 @@
 "use client";
 
 import { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { getUserRoleLabel } from "@/lib/constants/status-labels";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -13,9 +9,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Edit, RotateCcw, UserX } from "lucide-react";
 
 import { UserListItem } from "@/components/features/admin/users/types";
+import { UserTableRow } from "./components/user-table-row";
+import { UsersTableSkeleton } from "./components/users-table-skeleton";
 
 interface UsersTableSectionProps {
   loading: boolean;
@@ -34,8 +31,6 @@ interface UsersTableSectionProps {
   onRestore?: (user: UserListItem) => void;
 }
 
-const date = (d?: Date) => (d ? d.toLocaleDateString("es-PY") : "—");
-
 export function UsersTableSection({
   loading,
   error,
@@ -52,19 +47,10 @@ export function UsersTableSection({
   const columns = 4;
 
   return (
-    <div className="min-h-[12.5rem] flex-1 overflow-auto rounded-lg border">
+    <div className="rounded-lg border">
       {error && <div className="p-3 text-sm text-red-500">{error}</div>}
       {loading ? (
-        <div className="space-y-2 p-3">
-          {[...Array(5)].map((_, index) => (
-            <div key={index} className="flex items-center gap-4">
-              <Skeleton className="h-6 w-1/4" />
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-1/4" />
-              <Skeleton className="h-8 w-16" />
-            </div>
-          ))}
-        </div>
+        <UsersTableSkeleton />
       ) : canRead ? (
         <Table>
           <TableHeader>
@@ -92,60 +78,16 @@ export function UsersTableSection({
               </TableRow>
             ) : (
               users.map((user) => (
-                <TableRow key={user.id} className={showInactive ? "text-muted-foreground" : ""}>
-                  <TableCell className="font-medium">{user.name}</TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>
-                    <Badge variant={showInactive ? "outline" : "secondary"}>
-                      {getUserRoleLabel(user.role)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-1">
-                      {showInactive ? (
-                        <>
-                          <span className="mr-2 text-xs">{date(user.deletedAt)}</span>
-                          {canUpdate && onRestore && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8"
-                              onClick={() => onRestore(user)}
-                            >
-                              <RotateCcw className="mr-1 h-4 w-4" /> Reactivar
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          {canUpdate && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              aria-label="Editar usuario"
-                              onClick={() => onEdit(user)}
-                            >
-                              <Edit className="h-4 w-4 text-blue-500" />
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              aria-label="Desactivar usuario"
-                              title="Desactivar usuario"
-                              onClick={() => onDeleteRequest(user)}
-                            >
-                              <UserX className="h-4 w-4 text-red-500" />
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <UserTableRow
+                  key={user.id}
+                  user={user}
+                  inactive={showInactive}
+                  canUpdate={canUpdate}
+                  canDelete={canDelete}
+                  onEdit={onEdit}
+                  onDeleteRequest={onDeleteRequest}
+                  onRestore={onRestore}
+                />
               ))
             )}
           </TableBody>

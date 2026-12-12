@@ -2,22 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Settings as SettingsIcon, Plus, Edit, Eye, Save, X, ArrowLeft } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Settings, Connection } from "@prisma/client";
 import { ConnectionsSection } from "@/components/features/admin/settings/connections-section";
 import { getSettingsAction, createSettingsAction, updateSettingsAction } from "@/lib/actions/settingActions";
 import { toast } from "@/hooks/use-toast";
 import { friendlyActionError } from "@/lib/utils/action-error";
-import { PageHeader } from "@/components/layout/page-header";
 import { PosSettingsCard } from "@/components/features/admin/settings/pos-settings-card";
 import { BusinessSettingsCard } from "@/components/features/admin/settings/business-settings-card";
-import { EmailSenderCard } from "@/components/features/admin/settings/email-sender-card";
 import type { InactivityConfig } from "@/lib/constants/inactivity";
 import type { PosConfig } from "@/lib/constants/pos";
 import { InactivitySettingsCard } from "@/components/features/admin/settings/inactivity-settings-card";
@@ -25,6 +18,7 @@ import { SettingsHeader } from "@/components/features/admin/settings/settings-he
 import { SettingsTableSection } from "@/components/features/admin/settings/settings-table-section";
 import { SettingsFormDialog } from "@/components/features/admin/settings/settings-form-dialog";
 import { SettingsViewDialog } from "@/components/features/admin/settings/settings-view-dialog";
+import { SettingsNoAccess } from "@/components/features/admin/settings/components/settings-no-access";
 
 const PERMISSION_CREATE = "settings:create";
 const PERMISSION_UPDATE = "settings:update";
@@ -40,7 +34,6 @@ interface SettingsPageClientProps {
   permissions: string[];
   initialInactivity: InactivityConfig;
   initialPos: { config: PosConfig; privateKeySet: boolean };
-  initialEmailSender: { email: string; passwordSet: boolean };
 }
 
 export function SettingsPageClient({
@@ -49,7 +42,6 @@ export function SettingsPageClient({
   permissions,
   initialInactivity,
   initialPos,
-  initialEmailSender,
 }: SettingsPageClientProps) {
   const router = useRouter();
 
@@ -174,20 +166,7 @@ export function SettingsPageClient({
     }
   };
 
-  if (!canRead) {
-    return (
-      <div>
-        <PageHeader title="Configuraciones del Sistema" onBack={handleBack} />
-        <div className="py-12 text-center">
-          <SettingsIcon className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-          <h3 className="mb-1 text-lg font-semibold text-muted-foreground">Sin permisos de acceso</h3>
-          <p className="text-sm text-muted-foreground">
-            No tienes permisos para ver las configuraciones del sistema.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!canRead) return <SettingsNoAccess onBack={handleBack} />;
 
   return (
     <div className="space-y-4">
@@ -211,13 +190,7 @@ export function SettingsPageClient({
         canDelete={canManage || permissions.includes("settings:delete")}
       />
 
-      {/* These two edit the principal connection of their type; keyed so they reload when it changes */}
-      <EmailSenderCard
-        key={`${initialEmailSender.email}|${initialEmailSender.passwordSet}`}
-        canEdit={canUpdate}
-        initial={initialEmailSender}
-      />
-
+      {/* Edits the principal POS connection; keyed so it reloads when it changes */}
       <PosSettingsCard key={JSON.stringify(initialPos)} canEdit={canUpdate} initial={initialPos} />
 
       <InactivitySettingsCard canEdit={canUpdate} initial={initialInactivity} />

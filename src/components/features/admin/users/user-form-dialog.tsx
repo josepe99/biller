@@ -12,17 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-import {
   RoleOption,
   UserListItem,
 } from "@/components/features/admin/users/types";
+import { UserRoleSelect } from "./components/user-role-select";
 
 export interface UserFormValues {
   name: string;
@@ -134,26 +127,12 @@ export function UserFormDialog({
               disabled={isSubmitting}
             />
           )}
-          <div className="space-y-2">
-            <div className="font-semibold">Rol</div>
-            <input type="hidden" name="role" value={selectedRole} />
-            <Select
-              value={selectedRole}
-              onValueChange={setSelectedRole}
-              disabled={isSubmitting || roles.length === 0}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Seleccionar Rol" />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((role) => (
-                  <SelectItem key={role.id} value={role.name}>
-                    {role.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <UserRoleSelect
+            roles={roles}
+            value={selectedRole}
+            onChange={setSelectedRole}
+            disabled={isSubmitting}
+          />
           <DialogFooter>
             <Button
               type="button"

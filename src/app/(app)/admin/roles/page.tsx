@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Card } from "@/components/ui/card";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   getAllRolesAction,
@@ -167,7 +166,7 @@ export default function RolesPage() {
   };
 
   return (
-    <Card className="h-full flex flex-col">
+    <div className="h-full flex flex-col p-3">
       <RolesHeader
         canCreate={canCreate}
         onBack={handleBack}
@@ -188,6 +187,6 @@ export default function RolesPage() {
         editingRole={editingRole}
         onSubmit={handleSubmitRole}
       />
-    </Card>
+    </div>
   );
 }

@@ -1,16 +1,16 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Building2, ImageUp } from 'lucide-react'
+import { useState } from 'react'
+import { Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { FieldError, invalidInput } from '@/components/ui/field-error'
 import { toast } from '@/hooks/use-toast'
 import { createSettingsAction, updateSettingsAction } from '@/lib/actions/settingActions'
 import { friendlyActionError } from '@/lib/utils/action-error'
-import { cn } from '@/lib/utils'
-import { LOGO } from '@/settings'
+import { SettingsSection } from './components/settings-section'
+import { SettingsField } from './components/settings-field'
+import { BusinessLogoUploader } from './components/business-logo-uploader'
+import { BusinessTextField } from './components/business-text-field'
 
 const BUSINESS_SETTING_NAME = 'business_setting'
 
@@ -71,7 +71,6 @@ export function BusinessSettingsCard({ canEdit, setting, onSaved }: Props) {
   const [uploading, setUploading] = useState(false)
   const [touched, setTouched] = useState<Partial<Record<ErrorKey, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const set = <K extends keyof BusinessValues>(key: K, value: BusinessValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }))
@@ -147,63 +146,30 @@ export function BusinessSettingsCard({ canEdit, setting, onSaved }: Props) {
     id: keyof BusinessValues & string,
     label: string,
     required = false,
-    props: React.ComponentProps<typeof Input> = {},
-  ) => {
-    const error = shown(id as ErrorKey)
-    return (
-      <div className="space-y-1">
-        <Label htmlFor={`biz-${id}`} className="text-xs text-muted-foreground">
-          {label}
-          {required && <span className="ml-0.5 text-red-500">*</span>}
-        </Label>
-        <Input
-          id={`biz-${id}`}
-          className={cn('h-9', error && invalidInput)}
-          aria-invalid={!!error}
-          value={String(values[id] ?? '')}
-          disabled={disabled}
-          onChange={(e) => set(id, e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, [id]: true }))}
-          {...props}
-        />
-        <FieldError message={error} />
-      </div>
-    )
-  }
+    props: Partial<React.ComponentProps<typeof BusinessTextField>> = {},
+  ) => (
+    <BusinessTextField
+      name={id}
+      label={label}
+      required={required}
+      error={shown(id as ErrorKey)}
+      value={String(values[id] ?? '')}
+      disabled={disabled}
+      onChange={(value) => set(id, value)}
+      onBlur={() => setTouched((t) => ({ ...t, [id]: true }))}
+      {...props}
+    />
+  )
 
   return (
-    <section className="rounded-lg border p-3 sm:p-4">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold">
-        <Building2 className="h-4 w-4 text-orange-500" /> Datos del negocio
-      </h2>
-
+    <SettingsSection icon={Building2} title="Datos del negocio">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[auto_1fr]">
-        {/* Logo */}
-        <div className="flex items-center gap-3 lg:flex-col lg:items-start">
-          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={values.logo || LOGO} alt="Logo del negocio" className="max-h-full max-w-full object-contain" />
-          </div>
-          {canEdit && (
-            <div className="space-y-1">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) void uploadLogo(file)
-                  e.target.value = ''
-                }}
-              />
-              <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                <ImageUp className="mr-1 h-4 w-4" /> {uploading ? 'Subiendo…' : 'Cambiar logo'}
-              </Button>
-              <p className="text-xs text-muted-foreground">PNG, JPG, WEBP o SVG · máx. 5 MB</p>
-            </div>
-          )}
-        </div>
+        <BusinessLogoUploader
+          logo={values.logo}
+          canEdit={canEdit}
+          uploading={uploading}
+          onFile={(file) => void uploadLogo(file)}
+        />
 
         {/* Fields */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -213,10 +179,9 @@ export function BusinessSettingsCard({ canEdit, setting, onSaved }: Props) {
           {field('phone', 'Teléfono', false, { placeholder: '(021) 123 456' })}
           {field('email', 'Correo de contacto', false, { type: 'email', placeholder: 'ventas@negocio.com.py' })}
           {field('timbrado', 'Timbrado', false, { placeholder: '8 dígitos', inputMode: 'numeric', maxLength: 8 })}
-          <div className="space-y-1">
-            <Label htmlFor="biz-currency" className="text-xs text-muted-foreground">Moneda</Label>
+          <SettingsField id="biz-currency" label="Moneda">
             <Input id="biz-currency" className="h-9" value="PYG · Guaraní (Gs)" disabled readOnly />
-          </div>
+          </SettingsField>
         </div>
       </div>
 
@@ -235,6 +200,6 @@ export function BusinessSettingsCard({ canEdit, setting, onSaved }: Props) {
           </Button>
         </div>
       )}
-    </section>
+    </SettingsSection>
   )
 }

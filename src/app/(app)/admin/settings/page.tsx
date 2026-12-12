@@ -1,7 +1,6 @@
 import { SettingsPageClient } from "@/components/features/admin/settings/settings-page-client";
 import { getSettingsAction } from "@/lib/actions/settingActions";
 import { getPosAdminConfigAction } from "@/lib/actions/pos";
-import { getEmailSenderAction } from "@/lib/actions/emailActions";
 import { getConnectionsAction } from "@/lib/actions/connectionActions";
 import { getInactivityConfig } from "@/lib/services/inactivity.service";
 import { getServerPermissions } from "@/lib/utils/server-auth";
@@ -10,12 +9,11 @@ export const dynamic = "force-dynamic";
 
 /** Server-rendered: every settings block (and its values) is in the first HTML. */
 export default async function SettingsPage() {
-  const [permissions, settings, inactivity, pos, emailSender, connections] = await Promise.all([
+  const [permissions, settings, inactivity, pos, connections] = await Promise.all([
     getServerPermissions(),
     getSettingsAction(),
     getInactivityConfig(),
     getPosAdminConfigAction(),
-    getEmailSenderAction(),
     getConnectionsAction(),
   ]);
 
@@ -26,7 +24,6 @@ export default async function SettingsPage() {
       permissions={permissions}
       initialInactivity={inactivity}
       initialPos={pos}
-      initialEmailSender={emailSender}
     />
   );
 }

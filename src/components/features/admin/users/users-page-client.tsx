@@ -8,6 +8,8 @@ import {
   RoleOption,
   UserListItem,
 } from "@/components/features/admin/users/types";
+import { mapRolesResponse, mapUsersResponse } from "@/components/features/admin/users/user-mappers";
+import { UsersStatusTabs, type UsersView } from "@/components/features/admin/users/components/users-status-tabs";
 import {
   createUserAction,
   getAllUsersAction,
@@ -23,59 +25,11 @@ import { useRouter } from "next/navigation";
 import { UserRole } from "@prisma/client";
 import { TablePagination, useClientPagination } from "@/components/ui/table-pagination";
 
-
 const PERMISSION_CREATE = "users:create";
 const PERMISSION_UPDATE = "users:update";
 const PERMISSION_DELETE = "users:delete";
 const PERMISSION_READ = "users:read";
 const PERMISSION_MANAGE = "users:manage";
-
-function mapUsersResponse(response: unknown): UserListItem[] {
-  if (!Array.isArray(response)) {
-    return [];
-  }
-
-  return response.map((user: any) => ({
-    id: String(user.id ?? ""),
-    name: String(user.name ?? ""),
-    email: String(user.email ?? ""),
-    role: user.role ?? "",
-    loginAttempts: user.loginAttempts ?? undefined,
-    lockedUntil:
-      user.lockedUntil === null || user.lockedUntil === undefined
-        ? undefined
-        : new Date(user.lockedUntil),
-    lastLoginAt:
-      user.lastLoginAt === null || user.lastLoginAt === undefined
-        ? undefined
-        : new Date(user.lastLoginAt),
-    createdAt:
-      user.createdAt === null || user.createdAt === undefined
-        ? undefined
-        : new Date(user.createdAt),
-    updatedAt:
-      user.updatedAt === null || user.updatedAt === undefined
-        ? undefined
-        : new Date(user.updatedAt),
-    deletedAt:
-      user.deletedAt === null || user.deletedAt === undefined
-        ? undefined
-        : new Date(user.deletedAt),
-  }));
-}
-
-function mapRolesResponse(response: unknown): RoleOption[] {
-  if (!Array.isArray(response)) {
-    return [];
-  }
-
-  return response
-    .filter((role: any) => role?.id && role?.name)
-    .map((role: any) => ({
-      id: String(role.id),
-      name: String(role.name),
-    }));
-}
 
 interface UsersPageClientProps {
   /** Loaded on the server (includes inactive users; password hashes already stripped) */
@@ -99,7 +53,7 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
 
   const [users, setUsers] = useState<UserListItem[]>(() => mapUsersResponse(initialUsers));
   // Primary view = active users; inactive (deactivated) users live in their own tab.
-  const [view, setView] = useState<"active" | "inactive">("active");
+  const [view, setView] = useState<UsersView>("active");
   const activeUsers = useMemo(() => users.filter((u) => !u.deletedAt), [users]);
   const inactiveUsers = useMemo(() => users.filter((u) => !!u.deletedAt), [users]);
   const visibleUsers = view === "active" || inactiveUsers.length === 0 ? activeUsers : inactiveUsers;
@@ -237,42 +191,19 @@ export function UsersPageClient({ initialUsers, initialRoles, permissions }: Use
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex flex-col p-3">
       <UsersHeader
         canCreate={canCreate}
         onBack={handleBack}
         onCreateClick={handleCreateClick}
       />
 
-      {/* Active is the main view; inactive users are one click away, visually secondary. */}
-      <div className="mb-2 flex items-center gap-1 text-sm" role="tablist" aria-label="Estado de usuarios">
-        <button
-          role="tab"
-          aria-selected={view === "active"}
-          onClick={() => setView("active")}
-          className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
-            view === "active"
-              ? "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
-        >
-          Activos <span className="ml-1 text-xs opacity-70">{activeUsers.length}</span>
-        </button>
-        {inactiveUsers.length > 0 && (
-          <button
-            role="tab"
-            aria-selected={view === "inactive"}
-            onClick={() => setView("inactive")}
-            className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
-              view === "inactive"
-                ? "bg-muted font-medium text-foreground"
-                : "text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            Inactivos <span className="ml-1 opacity-70">{inactiveUsers.length}</span>
-          </button>
-        )}
-      </div>
+      <UsersStatusTabs
+        view={view}
+        onChange={setView}
+        activeCount={activeUsers.length}
+        inactiveCount={inactiveUsers.length}
+      />
 
       <UsersTableSection
         loading={loading}

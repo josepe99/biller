@@ -2,7 +2,6 @@
 
 import { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -39,7 +38,7 @@ export function RolesTableSection({
   const { pageItems, paginationProps } = useClientPagination(roles);
 
   return (
-    <CardContent className="flex-grow overflow-auto border rounded-lg">
+    <div className="flex-grow overflow-auto">
       {error && <div className="text-red-500 mb-2">{error}</div>}
       {loading ? (
         <div className="space-y-2">
@@ -99,6 +98,6 @@ export function RolesTableSection({
       {!loading && canRead && roles.length > 0 && (
         <TablePagination {...paginationProps} noun="rol" />
       )}
-    </CardContent>
+    </div>
   );
 }

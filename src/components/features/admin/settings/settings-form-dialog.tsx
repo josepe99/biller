@@ -9,7 +9,7 @@ import { Save, X } from "lucide-react";
 import { Settings } from "@prisma/client";
 import { toast } from "@/hooks/use-toast";
 import { FieldError, invalidInput } from "@/components/ui/field-error";
-import { JsonCodeEditor } from "./json-code-editor";
+import { SettingsJsonValuesField } from "./components/settings-json-values-field";
 
 interface SettingsFormDialogProps {
   isOpen: boolean;
@@ -160,22 +160,12 @@ export function SettingsFormDialog({
             />
           </div>
           
-          <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex items-center justify-between mb-2">
-              <Label>Valores (JSON)</Label>
-              {jsonError && (
-                <span className="text-sm text-destructive">{jsonError}</span>
-              )}
-            </div>
-            <div className="flex-1 min-h-0">
-              <JsonCodeEditor
-                value={formData.values}
-                onChange={handleJsonChange}
-                disabled={saving}
-                error={jsonError}
-              />
-            </div>
-          </div>
+          <SettingsJsonValuesField
+            value={formData.values}
+            onChange={handleJsonChange}
+            error={jsonError}
+            disabled={saving}
+          />
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t">
