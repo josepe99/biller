@@ -139,7 +139,7 @@ export function CustomersPageClient({ initialPage, initialQuery, permissions }: 
   );
 
   const handleBack = () => {
-    router.push("/admin");
+    router.push("/");
   };
 
   const handleSearch = (query: string) => {

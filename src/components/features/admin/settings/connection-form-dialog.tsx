@@ -133,7 +133,7 @@ export function ConnectionFormDialog({ open, onOpenChange, connection, saving, o
           <DialogDescription>
             {editing
               ? 'Los secretos guardados no se muestran: déjalos vacíos para mantener los actuales.'
-              : 'Los datos se guardan en la base de datos, no en archivos .env.'}
+              : 'Los datos se guardan en la base de datos, no en archivos.'}
           </DialogDescription>
         </DialogHeader>
 

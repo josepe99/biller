@@ -165,7 +165,7 @@ export function SettingsPageClient({
   if (!canRead) return <SettingsNoAccess onBack={handleBack} />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-3">
       {/* Header (back arrow + title) first, at the very top of the page */}
       <SettingsHeader
         canCreate={canCreate}
