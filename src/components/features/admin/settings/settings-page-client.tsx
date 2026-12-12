@@ -9,10 +9,8 @@ import { ConnectionsSection } from "@/components/features/admin/settings/connect
 import { getSettingsAction, createSettingsAction, updateSettingsAction } from "@/lib/actions/settingActions";
 import { toast } from "@/hooks/use-toast";
 import { friendlyActionError } from "@/lib/utils/action-error";
-import { PosSettingsCard } from "@/components/features/admin/settings/pos-settings-card";
 import { BusinessSettingsCard } from "@/components/features/admin/settings/business-settings-card";
 import type { InactivityConfig } from "@/lib/constants/inactivity";
-import type { PosConfig } from "@/lib/constants/pos";
 import { InactivitySettingsCard } from "@/components/features/admin/settings/inactivity-settings-card";
 import { SettingsHeader } from "@/components/features/admin/settings/settings-header";
 import { SettingsTableSection } from "@/components/features/admin/settings/settings-table-section";
@@ -33,7 +31,6 @@ interface SettingsPageClientProps {
   /** Permissions resolved on the server from the session */
   permissions: string[];
   initialInactivity: InactivityConfig;
-  initialPos: { config: PosConfig; privateKeySet: boolean };
 }
 
 export function SettingsPageClient({
@@ -41,7 +38,6 @@ export function SettingsPageClient({
   initialConnections,
   permissions,
   initialInactivity,
-  initialPos,
 }: SettingsPageClientProps) {
   const router = useRouter();
 
@@ -189,9 +185,6 @@ export function SettingsPageClient({
         canUpdate={canUpdate}
         canDelete={canManage || permissions.includes("settings:delete")}
       />
-
-      {/* Edits the principal POS connection; keyed so it reloads when it changes */}
-      <PosSettingsCard key={JSON.stringify(initialPos)} canEdit={canUpdate} initial={initialPos} />
 
       <InactivitySettingsCard canEdit={canUpdate} initial={initialInactivity} />
 

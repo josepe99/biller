@@ -1,4 +1,6 @@
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -6,8 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { POS_PROVIDER_LABELS } from '@/lib/constants/pos'
-import { text, type ConnectionConfig } from '../connection-config'
+import { POS_PROVIDER_LABELS, type PosMethod } from '@/lib/constants/pos'
+import { asObject, text, type ConnectionConfig } from '../connection-config'
+import { PosMethodsToggles } from './pos-methods-toggles'
 import { SettingsField } from './settings-field'
 
 interface Props {
@@ -17,7 +20,11 @@ interface Props {
   disabled: boolean
 }
 
-/** Terminal fields of a POS connection. The private key is write-only. */
+/**
+ * Terminal fields of a POS connection. When enabled, choosing one of the selected methods in
+ * "Confirmar pago" sends the amount to the terminal and saves the approval code as the voucher.
+ * The private key is write-only.
+ */
 export function ConnectionPosFields({ cfg, onChange, privateKeySet, disabled }: Props) {
   const plain = (id: string, label: string, key: string, type?: string, placeholder?: string) => (
     <SettingsField id={id} label={label}>
@@ -33,8 +40,28 @@ export function ConnectionPosFields({ cfg, onChange, privateKeySet, disabled }: 
     </SettingsField>
   )
 
+  // Unset values mean "on": a new POS connection sends every method to the terminal
+  const enabled = cfg.enabled !== false
+  const storedMethods = asObject(cfg.methods)
+  const methods = {
+    CREDIT_CARD: storedMethods.CREDIT_CARD !== false,
+    DEBIT_CARD: storedMethods.DEBIT_CARD !== false,
+    QR_PAYMENT: storedMethods.QR_PAYMENT !== false,
+  } satisfies Record<PosMethod, boolean>
+
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <Switch
+          id="conn-pos-enabled"
+          checked={enabled}
+          disabled={disabled}
+          onCheckedChange={(v) => onChange('enabled', v)}
+        />
+        <Label htmlFor="conn-pos-enabled" className="text-sm">
+          Enviar cobros al terminal
+        </Label>
+      </div>
       <SettingsField id="conn-provider" label="Proveedor">
         <Select
           value={text(cfg.provider) === 'bancard' ? 'bancard' : 'simulator'}
@@ -78,6 +105,13 @@ export function ConnectionPosFields({ cfg, onChange, privateKeySet, disabled }: 
         />
       </SettingsField>
       {plain('conn-timeout', 'Espera máxima (segundos)', 'timeoutSeconds', 'number', '90')}
+      <div className="sm:col-span-2">
+        <PosMethodsToggles
+          methods={methods}
+          onChange={(next) => onChange('methods', next)}
+          disabled={disabled || !enabled}
+        />
+      </div>
     </div>
   )
 }

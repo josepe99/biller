@@ -16,30 +16,6 @@ export async function getPosConfig(): Promise<PosConfig> {
   return normalizePosConfig(row?.config)
 }
 
-/**
- * Saves the config. An empty `privateKey` keeps the stored one, so the key never has to
- * travel to the browser to be edited.
- */
-export async function savePosConfig(values: Partial<PosConfig>): Promise<PosConfig> {
-  const current = await getPosConfig()
-  const incoming = normalizePosConfig(values)
-  const next: PosConfig = {
-    ...incoming,
-    privateKey: incoming.privateKey ? incoming.privateKey : current.privateKey,
-  }
-  const row = await connectionController.getDefault('POS')
-  await connectionController.upsert({
-    type: 'POS',
-    name: row?.name ?? DEFAULT_CONNECTION_NAME,
-    description: row?.description ?? 'Terminal POS (tarjeta de crédito/débito y QR)',
-    config: next as unknown as Prisma.InputJsonValue,
-    // The admin switch lives in config.enabled; the connection itself stays ACTIVE
-    status: row?.status ?? 'ACTIVE',
-    isDefault: row?.isDefault ?? true,
-  })
-  return next
-}
-
 export async function testPos(): Promise<{ ok: boolean; message: string }> {
   const config = await getPosConfig()
   try {

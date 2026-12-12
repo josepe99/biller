@@ -47,10 +47,12 @@ export function buildConnectionConfig(
   }
   if (type === 'POS') {
     const timeout = Number(cfg.timeoutSeconds)
+    const methods = asObject(cfg.methods)
     return {
-      enabled: true,
-      methods: Object.fromEntries(POS_METHODS.map((m) => [m, true])),
       ...stored,
+      // Unset means on, so a new POS connection sends every method to the terminal
+      enabled: cfg.enabled !== false,
+      methods: Object.fromEntries(POS_METHODS.map((m) => [m, methods[m] !== false])),
       provider: text(cfg.provider) === 'bancard' ? 'bancard' : 'simulator',
       environment: text(cfg.environment) === 'production' ? 'production' : 'sandbox',
       baseUrl: text(cfg.baseUrl).trim(),
