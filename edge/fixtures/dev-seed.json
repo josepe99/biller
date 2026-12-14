@@ -176,7 +176,7 @@
                          "discount":  0,
                          "name":  "Yerba Mate 500g",
                          "categoryId":  "f00000000000000000000001",
-                         "barcode":  "7799123456789",
+                         "barcode":  "7790000000001",
                          "unity":  "UN"
                      },
                      {
@@ -210,10 +210,10 @@
                  ],
     "customers":  [
                       {
-                          "ruc":  "8877665-4",
+                          "ruc":  "9988776-5",
                           "deletedAt":  null,
                           "id":  "bb0000000000000000000001",
-                          "name":  "Zulma Quintana",
+                          "name":  "Marta Benitez",
                           "phone":  "0981123456",
                           "updatedAt":  "2026-01-01T00:00:00.000Z",
                           "email":  null,

@@ -97,6 +97,24 @@ phases[2] = [
   appUp,
   { name: 'smoke: pages render, sync API answers 401 without a key', run: () => node('scripts/smoke-pages.mjs') },
 ]
+// Phase 3: the Rust edge core. fmt + clippy + tests (golden vectors, crash/atomicity, openapi drift, HTTP API),
+// then the SAME PosApi conformance suite that runs against the cloud, now against the real edge binary.
+const cargo = (...a) => inDockerHost(`bash edge/scripts/cargo.sh ${a.join(' ')}`)
+phases[3] = [
+  { name: 'cargo fmt --check', run: () => cargo('fmt', '--all', '--', '--check') },
+  { name: 'cargo clippy -D warnings', run: () => cargo('clippy', '--workspace', '--all-targets', '--features', 'test-support', '--', '-D', 'warnings') },
+  { name: 'cargo test (core, store, api, binary)', run: () => cargo('test', '--workspace', '--features', 'test-support') },
+  {
+    name: 'PosApi conformance against the real edge binary (24 cases)',
+    run: async () => {
+      if (!inDockerHost('bash scripts/edge-test-server.sh start')) return false
+      const env = { ...process.env, EDGE_URL: 'http://localhost:18080' }
+      const ok = run(isWin ? 'cmd.exe' : 'npm', isWin ? ['/c', 'npm', 'run', 'test:edge'] : ['run', 'test:edge'], { env })
+      inDockerHost('bash scripts/edge-test-server.sh stop')
+      return ok
+    },
+  },
+]
 const last = Math.max(...Object.keys(phases).map(Number))
 const upTo = target === 'all' ? last : Number(target)
 if (!Number.isInteger(upTo) || upTo < 0 || upTo > 7) {

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:int": "vitest run tests/integration",
+    "test:edge": "vitest run --config vitest.edge.config.ts",
     "test:watch": "vitest",
     "start": "next start",
     "db:generate": "prisma generate",

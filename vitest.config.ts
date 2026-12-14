@@ -19,6 +19,8 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.{ts,tsx}'],
+    // needs the real edge binary: run by `npm run test:edge` (vitest.edge.config.ts)
+    exclude: ['tests/edge/**', 'node_modules/**'],
     environment: 'node',
     setupFiles: ['tests/setup.ts'],
     testTimeout: 30_000,

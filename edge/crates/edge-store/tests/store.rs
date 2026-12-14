@@ -19,7 +19,7 @@ fn migration_runs_once_and_records_the_schema_version() {
     drop(s);
     let s = Store::open(&path).unwrap();
     assert_eq!(s.schema_version().unwrap(), 1);
-    assert!(s.product_by_barcode("7799123456789").unwrap().is_some());
+    assert!(s.product_by_barcode("7790000000001").unwrap().is_some());
 }
 
 mod auth {
@@ -120,7 +120,7 @@ mod catalog {
     #[test]
     fn finds_by_barcode_and_searches_with_pagination() {
         let s = seeded();
-        assert_eq!(s.product_by_barcode("7799123456789").unwrap().unwrap().name, "Yerba Mate 500g");
+        assert_eq!(s.product_by_barcode("7790000000001").unwrap().unwrap().name, "Yerba Mate 500g");
         assert!(s.product_by_barcode("0000").unwrap().is_none());
         let page = s
             .search_products(&ProductSearch { search: Some("a".into()), page: Some(1), page_size: Some(2), ..Default::default() })
@@ -145,11 +145,11 @@ mod catalog {
         let s = seeded();
         s.apply_page(
             "products",
-            &[json!({ "id": YERBA, "name": "Yerba", "price": 1, "iva": 10, "barcode": "7799123456789",
+            &[json!({ "id": YERBA, "name": "Yerba", "price": 1, "iva": 10, "barcode": "7790000000001",
             "deletedAt": "2026-02-01T00:00:00.000Z", "updatedAt": "2026-02-01T00:00:00.000Z" })],
         )
         .unwrap();
-        assert!(s.product_by_barcode("7799123456789").unwrap().is_none());
+        assert!(s.product_by_barcode("7790000000001").unwrap().is_none());
         s.apply_page(
             "tombstones",
             &[json!({ "id": "t1", "entity": "products", "entityId": ACEITE, "deletedAt": "2026-02-02T00:00:00.000Z" })],
@@ -161,11 +161,11 @@ mod catalog {
     #[test]
     fn customers_by_name_or_ruc_and_ruc_without_check_digit() {
         let s = seeded();
-        assert_eq!(s.suggest_customers("Zulma").unwrap().len(), 1);
-        assert_eq!(s.suggest_customers("8877665").unwrap().len(), 1);
+        assert_eq!(s.suggest_customers("Marta").unwrap().len(), 1);
+        assert_eq!(s.suggest_customers("9988776").unwrap().len(), 1);
         assert!(s.suggest_customers("").unwrap().is_empty());
-        assert!(s.customer_by_ruc("8877665-4").unwrap().is_some());
-        assert!(s.customer_by_ruc("8877665").unwrap().is_some());
+        assert!(s.customer_by_ruc("9988776-5").unwrap().is_some());
+        assert!(s.customer_by_ruc("9988776").unwrap().is_some());
         assert!(s.customer_by_ruc("1111111-1").unwrap().is_none());
     }
 
@@ -303,7 +303,7 @@ mod cart {
     fn customer_can_be_set_cleared_and_must_exist() {
         let s = with_register();
         s.draft_add_item(CASHIER, YERBA, 1.0).unwrap();
-        assert_eq!(s.draft_set_customer(CASHIER, Some("bb0000000000000000000001")).unwrap().customer.unwrap().name, "Zulma Quintana");
+        assert_eq!(s.draft_set_customer(CASHIER, Some("bb0000000000000000000001")).unwrap().customer.unwrap().name, "Marta Benitez");
         assert!(s.draft_set_customer(CASHIER, None).unwrap().customer.is_none());
         assert_eq!(s.draft_set_customer(CASHIER, Some("64b000000000000000000000")).unwrap_err().code, "CUSTOMER_NOT_FOUND");
     }
@@ -344,7 +344,7 @@ mod charging {
         assert_eq!((v.status.as_str(), v.total, v.discount), ("COMPLETED", 59500.0, 3000.0));
         let tax = 22000.0 / 11.0 + 10500.0 / 21.0 + 27000.0 / 11.0;
         assert!((v.tax - tax).abs() < 1e-6 && (v.subtotal - (59500.0 - tax)).abs() < 1e-6);
-        assert_eq!((v.customer_name.as_deref(), v.customer_ruc.as_deref()), (Some("Zulma Quintana"), Some("8877665-4")));
+        assert_eq!((v.customer_name.as_deref(), v.customer_ruc.as_deref()), (Some("Marta Benitez"), Some("9988776-5")));
         let oil = v.items.iter().find(|i| i.name == "Aceite 1L").unwrap();
         assert_eq!(
             (oil.quantity, oil.unit_price_with_iva, oil.price, oil.discount_percent, oil.iva_type.as_str()),
@@ -387,7 +387,7 @@ mod charging {
         s.draft_add_item(CASHIER, YERBA, 2.0).unwrap();
         s.apply_page(
             "products",
-            &[json!({ "id": YERBA, "name": "Yerba Mate 500g", "price": 99999, "iva": 10, "barcode": "7799123456789",
+            &[json!({ "id": YERBA, "name": "Yerba Mate 500g", "price": 99999, "iva": 10, "barcode": "7790000000001",
             "stock": 50, "updatedAt": "2026-03-01T00:00:00.000Z" })],
         )
         .unwrap();

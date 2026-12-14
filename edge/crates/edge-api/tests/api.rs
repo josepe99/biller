@@ -120,7 +120,7 @@ async fn a_whole_sale_through_http() {
     assert_eq!(call(&app, Method::GET, "/v1/cash-registers/active", Some(t), None).await.body["status"], "OPEN");
 
     assert_eq!(call(&app, Method::GET, "/v1/draft", Some(t), None).await.body, Value::Null);
-    let p = call(&app, Method::GET, "/v1/products/by-barcode/7799123456789", Some(t), None).await;
+    let p = call(&app, Method::GET, "/v1/products/by-barcode/7790000000001", Some(t), None).await;
     let pid = p.body["id"].as_str().unwrap().to_string();
     let add = call(&app, Method::POST, "/v1/draft/items", Some(t), Some(json!({ "productId": pid, "quantity": 2 }))).await;
     assert_eq!(add.body["items"][0]["quantity"], 2);
