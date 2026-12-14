@@ -1,0 +1,256 @@
+{
+    "permissions":  [
+                        {
+                            "id":  "a00000000000000000000001",
+                            "name":  "products:read",
+                            "description":  null,
+                            "action":  "read",
+                            "resource":  "products",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000002",
+                            "name":  "sales:read",
+                            "description":  null,
+                            "action":  "read",
+                            "resource":  "sales",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000003",
+                            "name":  "sales:create",
+                            "description":  null,
+                            "action":  "create",
+                            "resource":  "sales",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000004",
+                            "name":  "customers:create",
+                            "description":  null,
+                            "action":  "create",
+                            "resource":  "customers",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000005",
+                            "name":  "customers:read",
+                            "description":  null,
+                            "action":  "read",
+                            "resource":  "customers",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000006",
+                            "name":  "cashRegister:manage",
+                            "description":  null,
+                            "action":  "manage",
+                            "resource":  "cashRegister",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        },
+                        {
+                            "id":  "a00000000000000000000007",
+                            "name":  "settings:read",
+                            "description":  null,
+                            "action":  "read",
+                            "resource":  "settings",
+                            "deletedAt":  null,
+                            "updatedAt":  "2026-01-01T00:00:00.000Z"
+                        }
+                    ],
+    "roles":  [
+                  {
+                      "updatedAt":  "2026-01-01T00:00:00.000Z",
+                      "description":  null,
+                      "name":  "Cajero",
+                      "id":  "c00000000000000000000001",
+                      "deletedAt":  null
+                  }
+              ],
+    "role_permissions":  [
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000001",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000001",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000002",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000002",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000003",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000003",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000004",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000004",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000005",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000005",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000006",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000006",
+                                 "roleId":  "c00000000000000000000001"
+                             },
+                             {
+                                 "updatedAt":  "2026-01-01T00:00:00.000Z",
+                                 "permissionId":  "a00000000000000000000007",
+                                 "deletedAt":  null,
+                                 "id":  "b00000000000000000000007",
+                                 "roleId":  "c00000000000000000000001"
+                             }
+                         ],
+    "users":  [
+                  {
+                      "id":  "d00000000000000000000001",
+                      "deletedAt":  null,
+                      "name":  "Admin",
+                      "password":  "$2b$10$qxjlmNOu4hxfFRgKhYusheQ1o95.fw2MKSTt2D3eeJLXdMPvDkDne",
+                      "lastname":  "Sistema",
+                      "role":  "ADMIN",
+                      "updatedAt":  "2026-01-01T00:00:00.000Z",
+                      "email":  "admin@pos.com"
+                  },
+                  {
+                      "id":  "d00000000000000000000002",
+                      "deletedAt":  null,
+                      "name":  "Carla",
+                      "password":  "$2b$10$KPADCW9yhFsAOEdr/iOwCOb2JCfV2gMxoxxNviCQLOEoHxHWdolqG",
+                      "lastname":  "Cajera",
+                      "role":  "USER",
+                      "updatedAt":  "2026-01-01T00:00:00.000Z",
+                      "email":  "cajero@pos.com"
+                  }
+              ],
+    "user_roles":  [
+                       {
+                           "updatedAt":  "2026-01-01T00:00:00.000Z",
+                           "deletedAt":  null,
+                           "userId":  "d00000000000000000000002",
+                           "id":  "e00000000000000000000001",
+                           "roleId":  "c00000000000000000000001"
+                       }
+                   ],
+    "categories":  [
+                       {
+                           "updatedAt":  "2026-01-01T00:00:00.000Z",
+                           "color":  null,
+                           "name":  "Almacén",
+                           "id":  "f00000000000000000000001",
+                           "deletedAt":  null
+                       }
+                   ],
+    "products":  [
+                     {
+                         "iva":  10,
+                         "updatedAt":  "2026-01-01T00:00:00.000Z",
+                         "id":  "aa0000000000000000000001",
+                         "price":  11000,
+                         "deletedAt":  null,
+                         "stock":  50,
+                         "description":  null,
+                         "discount":  0,
+                         "name":  "Yerba Mate 500g",
+                         "categoryId":  "f00000000000000000000001",
+                         "barcode":  "7799123456789",
+                         "unity":  "UN"
+                     },
+                     {
+                         "iva":  5,
+                         "updatedAt":  "2026-01-01T00:00:00.000Z",
+                         "id":  "aa0000000000000000000002",
+                         "price":  10500,
+                         "deletedAt":  null,
+                         "stock":  20,
+                         "description":  null,
+                         "discount":  0,
+                         "name":  "Galletitas",
+                         "categoryId":  "f00000000000000000000001",
+                         "barcode":  "7790000000002",
+                         "unity":  "UN"
+                     },
+                     {
+                         "iva":  10,
+                         "updatedAt":  "2026-01-01T00:00:00.000Z",
+                         "id":  "aa0000000000000000000003",
+                         "price":  10000,
+                         "deletedAt":  null,
+                         "stock":  30,
+                         "description":  null,
+                         "discount":  10,
+                         "name":  "Aceite 1L",
+                         "categoryId":  "f00000000000000000000001",
+                         "barcode":  "7790000000003",
+                         "unity":  "UN"
+                     }
+                 ],
+    "customers":  [
+                      {
+                          "ruc":  "8877665-4",
+                          "deletedAt":  null,
+                          "id":  "bb0000000000000000000001",
+                          "name":  "Zulma Quintana",
+                          "phone":  "0981123456",
+                          "updatedAt":  "2026-01-01T00:00:00.000Z",
+                          "email":  null,
+                          "address":  null
+                      }
+                  ],
+    "checkouts":  [
+                      {
+                          "deletedAt":  null,
+                          "id":  "cc0000000000000000000001",
+                          "invoiceSequence":  0,
+                          "description":  null,
+                          "isPrincipal":  true,
+                          "name":  "Caja 1",
+                          "updatedAt":  "2026-01-01T00:00:00.000Z",
+                          "invoiceMiddle":  "001",
+                          "invoicePrefix":  "001"
+                      }
+                  ],
+    "settings":  [
+                     {
+                         "updatedAt":  "2026-01-01T00:00:00.000Z",
+                         "values":  {
+                                        "timeoutMinutes":  30,
+                                        "warningSeconds":  60,
+                                        "autoCloseCashRegister":  true,
+                                        "enabled":  true
+                                    },
+                         "name":  "inactivity_setting",
+                         "id":  "dd0000000000000000000001"
+                     }
+                 ],
+    "blocks":  [
+                   {
+                       "checkoutId":  "cc0000000000000000000001",
+                       "toSeq":  100,
+                       "fromSeq":  1
+                   }
+               ]
+}
