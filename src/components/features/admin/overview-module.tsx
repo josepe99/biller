@@ -1,6 +1,6 @@
 "use client"
 
-import { Settings, Users, Tag, BarChart, Receipt } from 'lucide-react'
+import { Settings, Users, Tag, BarChart, Receipt, Server } from 'lucide-react'
 import { GsIcon } from '@/components/ui/gs-icon'
 import { useAuth } from '@/components/auth/auth-provider'
 import Link from 'next/link'
@@ -30,6 +30,7 @@ const ENTRIES: Entry[] = [
   { href: '/admin/reports', title: 'Reportes', description: 'Productos más vendidos, cajeros top.', icon: <BarChart className={icon} />, anyOf: ['reports:manage'] },
   { href: '/admin/credit-notes', title: 'Notas de crédito', description: 'Devoluciones y ajustes.', icon: <Receipt className={icon} />, anyOf: ['creditNotes:manage', 'creditNotes:read'] },
   { href: '/admin/checkouts', title: 'Cajas', description: 'Administrar cajas y turnos.', icon: <GsIcon circled className={icon} />, anyOf: ['cashRegister:manage', 'cashRegister:read'] },
+  { href: '/admin/edge-nodes', title: 'Servidores locales', description: 'Vender sin internet y sincronizar.', icon: <Server className={icon} />, anyOf: ['settings:manage'] },
 ]
 
 /** Minimal link tiles (icon + title + one line); no cards or fixed heights. */
