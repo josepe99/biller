@@ -107,7 +107,7 @@ export function BusinessSettingsCard({ canEdit, setting, onSaved }: Props) {
     setSubmitted(true)
     if (Object.keys(errors).length > 0) {
       toast({
-        variant: 'destructive',
+        variant: 'warning',
         title: 'Faltan datos',
         description: 'Completa los campos obligatorios marcados en rojo para continuar.',
       })

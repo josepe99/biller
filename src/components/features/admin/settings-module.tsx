@@ -81,7 +81,7 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
       toast({
         title: "Sin permisos",
         description: "No tienes permisos para crear configuraciones",
-        variant: "destructive"
+        variant: "warning"
       })
       return
     }
@@ -96,7 +96,7 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
       toast({
         title: "Sin permisos", 
         description: "No tienes permisos para editar configuraciones",
-        variant: "destructive"
+        variant: "warning"
       })
       return
     }

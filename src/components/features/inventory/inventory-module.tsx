@@ -218,7 +218,7 @@ export default function InventoryModule({
         }
         // The list is paged, so ask the server whether the barcode is taken
         if (productData.barcode && (await getProductByBarcodeAction(productData.barcode))) {
-          toast({ variant: 'destructive', title: 'Código de barras duplicado', description: 'Ya existe un producto con este código de barras.' })
+          toast({ variant: 'warning', title: 'Código de barras duplicado', description: 'Ya existe un producto con este código de barras.' })
           return
         }
         const newProduct = await addProductAction(productData)

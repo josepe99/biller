@@ -85,7 +85,7 @@ export function SettingsFormDialog({
       toast({
         title: "Faltan datos",
         description: "Completa los campos obligatorios marcados en rojo para continuar.",
-        variant: "destructive"
+        variant: "warning"
       });
       return;
     }

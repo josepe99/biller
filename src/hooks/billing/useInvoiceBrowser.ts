@@ -23,9 +23,9 @@ export function useInvoiceBrowser(initialViewing: SaleView | null) {
         setNoMoreBefore(false)
       } else if (!saleNumber) {
         setNoMoreBefore(true)
-        toast({ title: 'Sin facturas', description: 'Todavía no tienes facturas procesadas.' })
+        toast({ title: 'Sin facturas', description: 'Todavía no tienes facturas procesadas.', variant: 'warning' })
       } else {
-        toast({ title: 'Factura no encontrada', description: saleNumber, variant: 'destructive' })
+        toast({ title: 'Factura no encontrada', description: saleNumber, variant: 'warning' })
       }
     } catch (error) {
       console.error('Error loading invoice:', error)

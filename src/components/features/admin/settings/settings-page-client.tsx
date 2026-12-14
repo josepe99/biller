@@ -103,7 +103,7 @@ export function SettingsPageClient({
       toast({
         title: "Sin permisos",
         description: "No tienes permisos para crear configuraciones",
-        variant: "destructive"
+        variant: "warning"
       });
       return;
     }
@@ -117,7 +117,7 @@ export function SettingsPageClient({
       toast({
         title: "Sin permisos",
         description: "No tienes permisos para editar configuraciones",
-        variant: "destructive"
+        variant: "warning"
       });
       return;
     }

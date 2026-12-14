@@ -50,7 +50,7 @@ export function InactivitySettingsCard({ canEdit, initial }: Props) {
     setSubmitted(true)
     if (Object.keys(errors).length > 0) {
       toast({
-        variant: 'destructive',
+        variant: 'warning',
         title: 'Faltan datos',
         description: 'Corrige los campos marcados en rojo para continuar.',
       })
