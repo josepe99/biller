@@ -20,6 +20,11 @@ services:
     image: mongo:7
     # --quiet hides the per-connection log lines (healthcheck/app connect+disconnect noise)
     command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    # Integration tests open many connections; the default limit crashed Mongo ("Too many open files").
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     ports:
       # Localhost only; empty host port = random free port.
       - "127.0.0.1:${MONGO_PORT:-}:27017"

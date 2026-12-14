@@ -1,0 +1,27 @@
+# End-to-end environment for the offline/edge project (docs/offline/05-testing.md §4).
+# Phase 0: only the database. Later phases add: cloud (Next), edge (Rust), toxiproxy and the test runner.
+#
+#   docker compose -f docker-compose.e2e.yml up -d
+#
+# The ports are different from docker-compose.dev.yml so both stacks can run side by side.
+name: biller-e2e
+
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "127.0.0.1:27117:27017"
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+    tmpfs:
+      - /data/db # throw-away data: every run starts clean

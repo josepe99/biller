@@ -1,0 +1,35 @@
+.next/types/app/(app)/admin/invoices/page.ts: error TS2307: Cannot find module '../../../../../../src/app/(app)/admin/invoices/page.js' or its corresponding type declarations.
+src/lib/actions/auth.ts: error TS2305: Module '"@/lib/types"' has no exported member 'LoginRequest'.
+src/lib/actions/auth.ts: error TS2305: Module '"@/lib/types"' has no exported member 'LoginResponse'.
+src/lib/actions/pdf.actions.ts: error TS2322: Type 'DailyReportPDFInput' is not assignable to type 'DailyReportFiltersInput'.
+src/lib/actions/pdf.actions.ts: error TS2322: Type 'ProductReportPDFInput' is not assignable to type 'ProductReportFiltersInput'.
+src/lib/actions/pdf.actions.ts: error TS2322: Type 'UserReportPDFInput' is not assignable to type 'UserReportFiltersInput'.
+src/lib/actions/reportsActions.ts: error TS2345: Argument of type 'UserReportInput' is not assignable to parameter of type 'Partial<UserSalesReportFilters> | undefined'.
+src/lib/actions/reportsActions.ts: error TS2345: Argument of type '{ year: number; month: number; userId?: string | undefined; customerId?: string | undefined; checkoutId?: string | undefined; status?: StatusInput | StatusInput[]; }' is not assignable to parameter of type 'Partial<DailySalesReportFilters> & { year: string | number; month: string | number; }'.
+src/lib/controllers/pdf.controller.ts: error TS2339: Property 'user' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; saleNumber: string; total: number; subtotal: number; tax: number; discount: number; status: SaleStatus; ... 4 more ...; notes: string | null; }'.
+src/lib/controllers/pdf.controller.ts: error TS2345: Argument of type '{ product: { name: string; id: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; discount: number; description: string | null; price: number; cost: number | null; ... 4 more ...; iva: number; }; } & { ...; }' is not assignable to parameter of type 'never'.
+src/lib/controllers/pdf.controller.ts: error TS2551: Property 'checkout' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; saleNumber: string; total: number; subtotal: number; tax: number; discount: number; status: SaleStatus; ... 4 more ...; notes: string | null; }'. Did you mean 'checkoutId'?
+src/lib/controllers/pdf.controller.ts: error TS2551: Property 'checkout' does not exist on type '{ user: { name: string; id: string; email: string; lastname: string; password: string; role: UserRole; loginAttempts: number; lockedUntil: Date | null; lastLoginAt: Date | null; createdAt: Date; updatedAt: Date; deletedAt: Date | null; }; customer: { ...; } | null; saleItems: ({ ...; } & { ...; })[]; } & { ...; }'. Did you mean 'checkoutId'?
+src/lib/controllers/pdf.controller.ts: error TS2551: Property 'customer' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null; saleNumber: string; total: number; subtotal: number; tax: number; discount: number; status: SaleStatus; ... 4 more ...; notes: string | null; }'. Did you mean 'customerId'?
+src/lib/controllers/pdf.controller.ts: error TS7006: Parameter 'chunk' implicitly has an 'any' type.
+src/lib/controllers/pdf.controller.ts: error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/lib/controllers/pdf.controller.ts: error TS7016: Could not find a declaration file for module 'pdfkit/js/pdfkit.standalone.js'. 'C:/josepe/biller/node_modules/pdfkit/js/pdfkit.standalone.js' implicitly has an 'any' type.
+src/lib/data/sample-data.ts: error TS2305: Module '"@/lib/types"' has no exported member 'Category'.
+src/lib/data/sample-data.ts: error TS2305: Module '"@/lib/types"' has no exported member 'User'.
+src/lib/data/sample-data.ts: error TS2322: Type 'number' is not assignable to type 'string'.
+src/lib/datasources/checkout.datasource.ts: error TS2305: Module '"@/lib/types"' has no exported member 'Checkout'.
+src/lib/datasources/checkout.datasource.ts: error TS2305: Module '"@/lib/types"' has no exported member 'CheckoutSummary'.
+src/lib/datasources/checkout.datasource.ts: error TS2305: Module '"@/lib/types"' has no exported member 'CheckoutWithSales'.
+src/lib/datasources/sale.datasource.ts: error TS2677: A type predicate's type must be assignable to its parameter's type.
+src/lib/datasources/user.datasource.ts: error TS2322: Type '{ email: string; name: string; password: string; role: $Enums.UserRole; }' is not assignable to type '(Without<UserCreateInput, UserUncheckedCreateInput> & UserUncheckedCreateInput) | (Without<...> & UserCreateInput)'.
+src/lib/services/sales-history.service.ts: error TS2322: Type '{ id: string; saleNumber: string; createdAt: string; status: SaleStatus; total: number; cashier: string; customerName: string | null; customerRuc: string | null; checkout: string; }[]' is not assignable to type 'SalesHistoryRow[]'.
+src/lib/services/sales-history.service.ts: error TS2677: A type predicate's type must be assignable to its parameter's type.
+src/lib/utils/auth-fixed.ts: error TS2305: Module '"../types"' has no exported member 'LoginRequest'.
+src/lib/utils/auth-fixed.ts: error TS2305: Module '"../types"' has no exported member 'LoginResponse'.
+src/lib/utils/auth-fixed.ts: error TS2305: Module '"./session"' has no exported member 'calculateRefreshBeforeDate'.
+src/lib/utils/auth-fixed.ts: error TS2339: Property 'isActive' does not exist on type '{ user: { name: string; id: string; email: string; role: UserRole; lastLoginAt: Date | null; createdAt: Date; updatedAt: Date; }; } & { id: string; createdAt: Date; ... 8 more ...; lastActivityAt: Date | null; }'.
+src/lib/utils/auth-fixed.ts: error TS2353: Object literal may only specify known properties, and 'isActive' does not exist in type '(Without<SessionUpdateInput, SessionUncheckedUpdateInput> & SessionUncheckedUpdateInput) | (Without<...> & SessionUpdateInput)'.
+src/lib/utils/auth-fixed.ts: error TS2353: Object literal may only specify known properties, and 'isActive' does not exist in type '(Without<SessionUpdateManyMutationInput, SessionUncheckedUpdateManyInput> & SessionUncheckedUpdateManyInput) | (Without<...> & SessionUpdateManyMutationInput)'.
+src/lib/utils/auth-fixed.ts: error TS2353: Object literal may only specify known properties, and 'isActive' does not exist in type 'SessionWhereInput'.
+src/lib/utils/auth.ts: error TS2305: Module '"../types"' has no exported member 'LoginRequest'.
+src/lib/utils/auth.ts: error TS2305: Module '"../types"' has no exported member 'LoginResponse'.

@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+/**
+ * Phase gates of the offline/edge project (docs/offline/06-phases.md).
+ *
+ *   node scripts/verify.mjs <0..7|all> [--skip-docker]
+ *
+ * Gates are cumulative: `verify 3` runs the gates of phases 0, 1, 2 and 3 and stops at the first failure.
+ * It is the ONLY criterion for "phase finished". Add the steps of a phase when that phase is implemented.
+ *
+ * Environment (see docs/offline/DECISIONS.md):
+ *  - Node tests run on the host against MongoDB at localhost:27017 (compose started with MONGO_PORT=27017).
+ *  - Docker / Rust run inside WSL on Windows (`wsl -d Ubuntu -- bash -lc ...`), directly elsewhere.
+ */
+import { spawnSync } from 'node:child_process'
+import net from 'node:net'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const isWin = process.platform === 'win32'
+const args = process.argv.slice(2)
+const target = args.find((a) => !a.startsWith('--')) ?? 'all'
+const skipDocker = args.includes('--skip-docker')
+
+const log = (msg) => console.log(msg)
+const wslPath = root.replace(/^([A-Za-z]):/, (_, d) => `/mnt/${d.toLowerCase()}`).replace(/\\/g, '/')
+
+/** Runs a command, streaming its output. Returns true on exit code 0. */
+function run(cmd, cmdArgs, opts = {}) {
+  const res = spawnSync(cmd, cmdArgs, { cwd: root, stdio: 'inherit', shell: false, ...opts })
+  return res.status === 0
+}
+const node = (...a) => run(process.execPath, a)
+const npm = (...a) => (isWin ? run('cmd.exe', ['/c', 'npm', ...a]) : run('npm', a))
+/** Runs a shell snippet where Docker lives (WSL on Windows). */
+const inDockerHost = (script) =>
+  isWin ? run('wsl', ['-d', 'Ubuntu', '--', 'bash', '-lc', `cd "${wslPath}" && ${script}`]) : run('bash', ['-lc', script])
+
+function canConnect(host, port, ms = 3000) {
+  return new Promise((resolve) => {
+    const s = net.connect({ host, port })
+    const done = (ok) => (s.destroy(), resolve(ok))
+    s.setTimeout(ms, () => done(false))
+    s.once('connect', () => done(true))
+    s.once('error', () => done(false))
+  })
+}
+
+const mongoUp = {
+  name: 'MongoDB reachable at localhost:27017',
+  run: async () => {
+    if (await canConnect('127.0.0.1', 27017)) return true
+    log('  MongoDB is not reachable. Start it:  MONGO_PORT=27017 docker compose -f docker-compose.dev.yml up -d mongo')
+    log('  (on Windows keep a WSL session open: wsl -d Ubuntu -- sleep infinity)')
+    return false
+  },
+}
+
+/** Steps added by each phase. */
+const phases = {
+  0: [
+    { name: 'unit tests', run: () => npm('run', 'test:unit') },
+    mongoUp,
+    { name: 'integration tests', run: () => npm('run', 'test:int') },
+    { name: 'typecheck (no new errors vs baseline)', run: () => node('scripts/tsc-baseline.mjs', 'check') },
+    {
+      name: 'docker build (Dockerfile.dev)',
+      skip: skipDocker,
+      run: () => inDockerHost('docker build -f Dockerfile.dev -t biller-dev-verify .'),
+    },
+  ],
+}
+
+const last = Math.max(...Object.keys(phases).map(Number))
+const upTo = target === 'all' ? last : Number(target)
+if (!Number.isInteger(upTo) || upTo < 0 || upTo > 7) {
+  console.error('usage: node scripts/verify.mjs <0..7|all> [--skip-docker]')
+  process.exit(2)
+}
+if (upTo > last) {
+  console.error(`Phase ${upTo} has no gate defined yet (implemented gates: 0..${last}).`)
+  process.exit(2)
+}
+
+let failed = null
+outer: for (let p = 0; p <= upTo; p++) {
+  for (const step of phases[p] ?? []) {
+    if (step.skip) {
+      log(`\n- [phase ${p}] ${step.name}: SKIPPED`)
+      continue
+    }
+    log(`\n=== [phase ${p}] ${step.name}`)
+    const ok = await step.run()
+    if (!ok) {
+      failed = `[phase ${p}] ${step.name}`
+      break outer
+    }
+  }
+}
+
+if (failed) {
+  console.error(`\nGATE FAILED -> ${failed}`)
+  process.exit(1)
+}
+log(`\nGATE OK: phases 0..${upTo}`)
