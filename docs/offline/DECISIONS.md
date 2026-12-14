@@ -68,3 +68,13 @@ without asking the programmer.
 - **Test-only code** (`/__test/*` endpoints, `Store::test_set_product_price`) is behind the `test-support` cargo feature, absent from release builds.
 - **Conformance fixture**: `edge/fixtures/dev-seed.json` must not contain data the suite creates (barcode 7799123456789, RUC 8877665-4).
 - Test infra: `test:int` runs with `--maxWorkers=4` (8 parallel `prisma db push` exhausted the host's memory).
+
+## Phase 4 (sync engine)
+- **Pull of `checkouts` is scoped to the edge** (`edge.checkoutIds`). Before, the edge received every checkout and asked the cloud for
+  invoice numbers of other people's checkouts (403 in a loop). Assigning a checkout touches its `updatedAt`, so an edge that already has a cursor sees it.
+- **Admin mutations of edges retry on write conflicts** (`createEdgeNode`, `setEdgeCheckouts`, `deleteEdge`): the edge may be reserving numbers on the same checkout rows.
+- **A cloud OPEN register that clashes with the edge's own open one is skipped on pull** (not inserted): inserting would violate the
+  one-open-register-per-checkout rule and stall the sync forever. The edge's open command is rejected by the cloud and shown to the admin (S11).
+- **Environment**: Docker lives in WSL; the VM shuts down (taking containers with it) when no `wsl` process is running. Long runs (`verify.mjs`, e2e)
+  need one alive, e.g. `wsl -d Ubuntu -- sleep infinity` in another terminal.
+- The crash test child exits with code 137 instead of `abort()` (abort left a `core.*` dump in the repo; `core*` is also git-ignored).

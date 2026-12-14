@@ -15,7 +15,9 @@ fn a_process_killed_in_the_middle_of_a_charge_leaves_no_half_sale() {
         conn.execute_batch("BEGIN IMMEDIATE").unwrap();
         conn.execute("UPDATE number_blocks SET next_seq = next_seq + 1", []).unwrap();
         conn.execute("UPDATE sales SET status = 'COMPLETED', sale_number = '001-001-0000001' WHERE status = 'DRAFT'", []).unwrap();
-        std::process::abort(); // SIGABRT: no destructors, no commit, like a power cut
+        // Die without running destructors or committing, like a power cut (exit code 137 = killed by SIGKILL).
+        // Not bort(): it leaves a core dump file in the working directory.
+        std::process::exit(137);
     }
 
     let dir = tempfile::tempdir().unwrap();

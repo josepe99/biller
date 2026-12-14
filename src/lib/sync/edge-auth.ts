@@ -2,6 +2,7 @@ import type { EdgeNode } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { CustomError } from '@/lib/error/custom-error'
 import { SyncHttpError } from './errors'
+import { withWriteConflictRetry } from './retry'
 import {
   generateApiKey,
   generatePairingCode,
@@ -32,7 +33,8 @@ export async function createEdgeNode(input: { name: string; checkoutIds: string[
   if (!name) throw new CustomError('El nombre es obligatorio.', 'EDGE_NAME_REQUIRED')
   const ids = [...new Set(input.checkoutIds)]
 
-  return prisma.$transaction(async (tx) => {
+  // The edge may be reserving invoice numbers on these very checkouts: a write conflict just retries.
+  return withWriteConflictRetry(() => prisma.$transaction(async (tx) => {
     if (await tx.edgeNode.findFirst({ where: { name, ...notDeleted } })) {
       throw new CustomError('Ya existe un servidor local con ese nombre.', 'EDGE_NAME_TAKEN')
     }
@@ -40,20 +42,20 @@ export async function createEdgeNode(input: { name: string; checkoutIds: string[
     const edge = await tx.edgeNode.create({ data: { name, checkoutIds: ids, deletedAt: null } })
     if (ids.length) await tx.checkout.updateMany({ where: { id: { in: ids } }, data: { edgeNodeId: edge.id } })
     return edge
-  })
+  }))
 }
 
 /** Replaces the checkouts of an edge (the ones removed go back to the cloud). */
 export async function setEdgeCheckouts(edgeId: string, checkoutIds: string[]): Promise<EdgeNode> {
   const ids = [...new Set(checkoutIds)]
-  return prisma.$transaction(async (tx) => {
+  return withWriteConflictRetry(() => prisma.$transaction(async (tx) => {
     const edge = await tx.edgeNode.findFirst({ where: { id: edgeId, ...notDeleted } })
     if (!edge) throw new CustomError('El servidor local no existe.', 'EDGE_NOT_FOUND')
     await assertCheckoutsAssignable(tx, ids, edgeId)
     await tx.checkout.updateMany({ where: { edgeNodeId: edgeId }, data: { edgeNodeId: null } })
     if (ids.length) await tx.checkout.updateMany({ where: { id: { in: ids } }, data: { edgeNodeId: edgeId } })
     return tx.edgeNode.update({ where: { id: edgeId }, data: { checkoutIds: ids } })
-  })
+  }))
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
@@ -93,10 +95,10 @@ export async function reactivateEdge(edgeId: string): Promise<EdgeNode> {
 
 /** Deleting an edge gives its checkouts back to the cloud. */
 export async function deleteEdge(edgeId: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+  await withWriteConflictRetry(() => prisma.$transaction(async (tx) => {
     await tx.checkout.updateMany({ where: { edgeNodeId: edgeId }, data: { edgeNodeId: null } })
     await tx.edgeNode.update({ where: { id: edgeId }, data: { deletedAt: new Date(), apiKeyHash: null, status: 'REVOKED' } })
-  })
+  }))
 }
 
 /**
