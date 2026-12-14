@@ -89,6 +89,14 @@ phases[1] = [
   { name: 'smoke: main pages render (200, no error page)', run: () => node('scripts/smoke-pages.mjs') },
 ]
 
+// Phase 2: cloud sync surface. Sync/tombstone/ownership/admin tests run inside test:int (phase 0 step);
+// here: the shared protocol contract, the build with the new routes, and the pages/API on a live app.
+phases[2] = [
+  { name: 'contract tests (sync-protocol schema + fixtures)', run: () => run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', 'tests/contract']) },
+  { name: 'next build', run: () => npm('run', 'build') },
+  appUp,
+  { name: 'smoke: pages render, sync API answers 401 without a key', run: () => node('scripts/smoke-pages.mjs') },
+]
 const last = Math.max(...Object.keys(phases).map(Number))
 const upTo = target === 'all' ? last : Number(target)
 if (!Number.isInteger(upTo) || upTo < 0 || upTo > 7) {

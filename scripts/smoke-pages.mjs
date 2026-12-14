@@ -30,6 +30,7 @@ const PAGES = [
   ['/admin/categories', 'categories'],
   ['/admin/settings', 'settings'],
   ['/admin/checkouts', 'checkouts'],
+  ['/admin/edge-nodes', 'edge nodes'],
   ['/admin/credit-notes', 'credit notes'],
   ['/admin/reports', 'reports'],
 ]
@@ -70,6 +71,14 @@ try {
     const ok = !problem
     if (!ok) failures++
     console.log(`${ok ? 'OK  ' : 'FAIL'} ${path.padEnd(22)} ${label.padEnd(16)} ${status} ${Date.now() - started}ms ${problem}`)
+  }
+
+  // Sync API: reachable without a session (it has its own auth) and refuses an anonymous caller.
+  for (const p of ['/api/sync/time', '/api/sync/pull?entity=products']) {
+    const res = await fetch(base + p, { redirect: 'manual' })
+    const ok = res.status === 401
+    if (!ok) failures++
+    console.log(`${ok ? 'OK  ' : 'FAIL'} ${p.padEnd(32)} sync api       ${res.status} (expected 401)`)
   }
 } finally {
   if (sessionId) await prisma.session.delete({ where: { id: sessionId } }).catch(() => {})

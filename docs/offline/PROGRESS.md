@@ -3,8 +3,8 @@
 | Phase | Status | Gate | Notes |
 |---|---|---|---|
 | 0 Environment and baseline | DONE | `node scripts/verify.mjs 0` OK (40 unit + 20 integration tests, no new type errors, `docker build` OK) | Rust will run in Docker; see DECISIONS.md |
-| 1 pos-core and PosApi | IN PROGRESS | | |
-| 2 Cloud sync surface | pending | | |
+| 1 pos-core and PosApi | DONE | `node scripts/verify.mjs 1 --skip-docker` OK, tag `offline-phase-1` | 24-case PosApi conformance suite, golden cart vectors |
+| 2 Cloud sync surface | DONE | `node scripts/verify.mjs 2 --skip-docker` OK (184 integration + 66 unit + 41 contract tests, build, smoke), tag `offline-phase-2` | pair/time/pull/number-blocks/push, tombstones, edge ownership guards, `/admin/edge-nodes` |
 | 3 Edge core (Rust) | pending | | |
 | 4 Edge sync engine | pending | | |
 | 5 pos-web SPA | pending | | |
