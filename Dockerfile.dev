@@ -6,11 +6,15 @@ RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
     WATCHPACK_POLLING=true \
-    CHOKIDAR_USEPOLLING=true
+    CHOKIDAR_USEPOLLING=true \
+    # Docker/WSL networks often resolve registry.npmjs.org to an IPv6 address that never answers,
+    # which made `npm ci` hang with ETIMEDOUT. Prefer IPv4 for every Node process (npm, Next, Prisma).
+    NODE_OPTIONS=--dns-result-order=ipv4first
 
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci && npx prisma generate && md5sum package-lock.json | cut -d' ' -f1 > node_modules/.lock-hash
+RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 \
+    && npx prisma generate && md5sum package-lock.json | cut -d' ' -f1 > node_modules/.lock-hash
 
 # Only needed if you run this image without the bind mount.
 COPY . .
