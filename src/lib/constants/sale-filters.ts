@@ -11,7 +11,11 @@ export const LIVE_SALE = {
 } satisfies Prisma.SaleWhereInput
 
 /** Sale items that are still part of the sale (removed items stay soft-deleted for the audit). */
-export const LIVE_ITEMS = { deletedAt: null } satisfies Prisma.SaleItemWhereInput
+export const LIVE_ITEMS = {
+  // `deletedAt: null` alone does not match MongoDB documents where the field is missing, which is the
+  // case for every item saved before soft delete existed (they would show as "no items").
+  OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
+} satisfies Prisma.SaleItemWhereInput
 
 /** Placeholder `saleNumber` of a draft (keeps the @unique index; replaced when charging). */
 export const draftSaleNumber = (id: string) => `DRAFT-${id}`
