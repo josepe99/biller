@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getCreditNoteStatusLabel } from "@/lib/constants/status-labels";
+import { formatShortDateTime } from "@/lib/utils/date-format";
 import { formatCurrency, statusBadgeVariant, type CreditNoteRecord } from "./credit-note-utils";
 
 interface CreditNoteDetailsDialogProps {
@@ -53,7 +54,7 @@ export function CreditNoteDetailsDialog({ note, open, onOpenChange }: CreditNote
             <div>
               <p className="text-sm text-muted-foreground">Fecha</p>
               <p className="font-medium">
-                {note.issuedAt ? new Date(note.issuedAt).toLocaleString() : "-"}
+                {formatShortDateTime(note.issuedAt)}
               </p>
             </div>
             <div>

@@ -1,4 +1,5 @@
 import { Receipt, Calendar } from 'lucide-react';
+import { formatShortDateTime } from '@/lib/utils/date-format';
 
 interface SaleInvoiceHeaderProps {
   saleNumber: string;
@@ -14,7 +15,7 @@ export function SaleInvoiceHeader({ saleNumber, createdAt }: SaleInvoiceHeaderPr
       </div>
       <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
         <Calendar className="h-5 w-5" />
-        <span>{createdAt ? new Date(createdAt).toLocaleString() : '-'}</span>
+        <span>{formatShortDateTime(createdAt)}</span>
       </div>
     </div>
   );

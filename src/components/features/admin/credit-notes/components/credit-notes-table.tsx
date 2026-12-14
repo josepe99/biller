@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getCreditNoteStatusLabel } from "@/lib/constants/status-labels";
 import { CreditNoteStatus } from "@prisma/client";
 import { Ban, Eye } from "lucide-react";
+import { formatShortDateTime } from "@/lib/utils/date-format";
 import { formatCurrency, statusBadgeVariant, type CreditNoteRecord } from "./credit-note-utils";
 
 interface CreditNotesTableProps {
@@ -58,7 +59,7 @@ export function CreditNotesTable({ notes, canUpdate, filtered, onView, onCancel 
               <TableCell>
                 <Badge variant={statusBadgeVariant(note.status)}>{getCreditNoteStatusLabel(note.status)}</Badge>
               </TableCell>
-              <TableCell>{note.issuedAt ? new Date(note.issuedAt).toLocaleString() : "-"}</TableCell>
+              <TableCell>{formatShortDateTime(note.issuedAt)}</TableCell>
               <TableCell>
                 <div className="flex justify-center gap-2">
                   <Button variant="ghost" size="icon" aria-label="Ver nota de crédito" onClick={() => onView(note)}>
