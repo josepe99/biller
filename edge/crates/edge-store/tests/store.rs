@@ -579,3 +579,26 @@ mod inactivity {
         assert_eq!(s.active_register(CASHIER).unwrap().unwrap().status, "OPEN");
     }
 }
+
+#[test]
+fn a_cloud_register_that_clashes_with_the_local_open_one_does_not_stall_the_pull() {
+    let s = with_register();
+    let applied = s
+        .apply_page(
+            "cash_registers",
+            &[json!({ "id": "64b0000000000000000000f1", "checkoutId": CHECKOUT, "openedById": ADMIN, "openedAt": "2026-12-13T10:00:00.000Z",
+                      "status": "OPEN", "initialCash": 0, "updatedAt": "2026-12-13T10:00:00.000Z" })],
+        )
+        .unwrap();
+    assert_eq!(applied, 0, "skipped, not an error");
+    assert_eq!(s.active_register(CASHIER).unwrap().unwrap().status, "OPEN", "the local register is untouched");
+    // a CLOSED cloud register for the same checkout is still stored (history)
+    let closed = s
+        .apply_page(
+            "cash_registers",
+            &[json!({ "id": "64b0000000000000000000f2", "checkoutId": CHECKOUT, "openedById": ADMIN, "openedAt": "2026-12-12T10:00:00.000Z",
+                      "closedAt": "2026-12-12T18:00:00.000Z", "closedById": ADMIN, "status": "CLOSED", "initialCash": 0, "updatedAt": "2026-12-12T18:00:00.000Z" })],
+        )
+        .unwrap();
+    assert_eq!(closed, 1);
+}

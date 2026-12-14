@@ -14,6 +14,7 @@
     "test:unit": "vitest run tests/unit",
     "test:int": "vitest run tests/integration --maxWorkers=4",
     "test:edge": "vitest run --config vitest.edge.config.ts",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:watch": "vitest",
     "start": "next start",
     "db:generate": "prisma generate",

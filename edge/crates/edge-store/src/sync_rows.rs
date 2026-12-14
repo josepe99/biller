@@ -232,6 +232,22 @@ fn apply_register(c: &Connection, v: &Value, updated: &str, deleted: Option<Stri
             Ok(true)
         }
         None => {
+            // The cloud knows an OPEN register on a checkout where this edge already has its own open one (they conflicted
+            // while offline). Keep the local one (its open command is rejected by the cloud and shown to the admin);
+            // inserting would violate the one-open-register-per-checkout rule and stall the sync forever.
+            if req(e, v, "status")? == "OPEN" && deleted.is_none() {
+                let clash: bool = c
+                    .query_row(
+                        "SELECT 1 FROM cash_registers WHERE checkout_id = ?1 AND status = 'OPEN' AND deleted_at IS NULL",
+                        [&checkout],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some();
+                if clash {
+                    return Ok(false);
+                }
+            }
             let mut p: Vec<&dyn rusqlite::ToSql> = vec![&id, &checkout, &opened_by, &opened_at];
             p.extend(values.iter().copied());
             c.execute(

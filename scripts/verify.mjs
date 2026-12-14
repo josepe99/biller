@@ -115,6 +115,19 @@ phases[3] = [
     },
   },
 ]
+// Phase 4: sync engine. Its Rust tests (wiremock, contract fixtures, property model) already ran in phase 3's `cargo test`
+// (the workspace includes edge-sync). Here: the REAL edge against the REAL cloud (S1, S2, S4, S10, S11).
+phases[4] = [
+  {
+    name: 'e2e: real edge <-> real cloud (S1, S2, S4, S10, S11)',
+    run: () => {
+      if (!inDockerHost('bash scripts/e2e-stack.sh up')) return false
+      const ok = npm('run', 'test:e2e')
+      inDockerHost('bash scripts/e2e-stack.sh down')
+      return ok
+    },
+  },
+]
 const last = Math.max(...Object.keys(phases).map(Number))
 const upTo = target === 'all' ? last : Number(target)
 if (!Number.isInteger(upTo) || upTo < 0 || upTo > 7) {

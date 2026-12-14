@@ -3,6 +3,7 @@ import { testDb } from '../helpers/test-db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { EdgeNode } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { setEdgeCheckouts } from '@/lib/sync/edge-auth'
 import { PULL_ENTITIES, SYNCED_SETTINGS, decodeCursor, encodeCursor, pullPage, type PullPage } from '@/lib/sync/pull'
 import { createEdgeNode } from '@/lib/sync/edge-auth'
 import { SyncHttpError } from '@/lib/sync/errors'
@@ -218,4 +219,25 @@ describe('cursor', () => {
       expect(error).toMatchObject({ status: 400, code: 'INVALID_CURSOR' })
     },
   )
+})
+
+describe('pull: checkouts are scoped to the edge', () => {
+  it('only the checkouts the edge runs are sent, and a newly assigned one shows up in the next pull', async () => {
+    const mine = await makeCheckout()
+    const foreign = await makeCheckout()
+    const scoped = await createEdgeNode({ name: `Scope ${Date.now()}`, checkoutIds: [mine.id] })
+
+    const first = await pullPage(scoped, { entity: 'checkouts', limit: 100 })
+    expect(first.items.map((c) => c.id)).toEqual([mine.id])
+    expect(first.items.map((c) => c.id)).not.toContain(foreign.id)
+
+    // assigning another checkout later must reach an edge that already has a cursor
+    const added = await makeCheckout()
+    const updated = await setEdgeCheckouts(scoped.id, [mine.id, added.id])
+    const next = await pullPage(updated, { entity: 'checkouts', cursor: first.nextCursor, limit: 100 })
+    const ids = next.items.map((c) => c.id)
+    expect(ids).toContain(added.id)
+    expect(ids.every((id) => id === mine.id || id === added.id)).toBe(true) // re-sending an unchanged own checkout is harmless
+    expect(ids).not.toContain(foreign.id)
+  })
 })

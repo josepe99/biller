@@ -147,7 +147,18 @@ const SOURCES: Record<Exclude<PullEntity, 'cash_registers'>, Source> = {
   categories: simple(prisma.category, mapCategory),
   products: simple(prisma.product, mapProduct),
   customers: simple(prisma.customer, mapCustomer),
-  checkouts: simple(prisma.checkout, mapCheckout),
+  // Only the checkouts this edge runs: it asks the cloud for invoice numbers of every checkout it holds, so it must not
+  // learn about (nor try to number) anyone else's. Assigning a checkout touches its `updatedAt`, so the edge sees it.
+  checkouts: {
+    field: 'updatedAt',
+    map: mapCheckout,
+    fetch: (edge, cursor, take) =>
+      prisma.checkout.findMany({
+        where: { AND: [{ id: { in: edge.checkoutIds } }, after('updatedAt', cursor)] },
+        orderBy: byUpdated,
+        take,
+      }),
+  },
   settings: {
     field: 'updatedAt',
     map: mapSetting,

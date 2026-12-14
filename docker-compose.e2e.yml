@@ -1,15 +1,20 @@
-# End-to-end environment for the offline/edge project (docs/offline/05-testing.md §4).
-# Phase 0: only the database. Later phases add: cloud (Next), edge (Rust), toxiproxy and the test runner.
+# End-to-end environment for the offline/edge project (docs/offline/05-testing.md section 4).
+# A REAL cloud (Next + its own database), a REAL edge (the Rust binary) and a way to cut the link between them.
 #
-#   docker compose -f docker-compose.e2e.yml up -d
+#   bash scripts/e2e-stack.sh up      # builds the edge, starts everything, waits until it answers
+#   npm run test:e2e                  # scenarios, from the host
+#   bash scripts/e2e-stack.sh down
 #
-# The ports are different from docker-compose.dev.yml so both stacks can run side by side.
+# Networks: `back` joins cloud + mongo + edge (the sync link); `front` only publishes the edge's HTTP port to the host.
+# Cutting the link = `docker network disconnect biller-e2e_back <edge>`: the edge keeps running and keeps selling.
+# Ports differ from docker-compose.dev.yml so both stacks can run side by side.
 name: biller-e2e
 
 services:
   mongo:
     image: mongo:7
     command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    networks: [back]
     ulimits:
       nofile:
         soft: 65536
@@ -25,3 +30,79 @@ services:
       start_period: 10s
     tmpfs:
       - /data/db # throw-away data: every run starts clean
+
+  cloud:
+    # Same image and node_modules volume as the dev stack (build it once with docker-compose.dev.yml)
+    image: biller-app:latest
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [back]
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      DATABASE_URL: mongodb://mongo:27017/biller_e2e?replicaSet=rs0&directConnection=true
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: biller
+      S3_ACCESS_KEY: x
+      S3_SECRET_KEY: x
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - .:/app
+      - biller_app_node_modules:/app/node_modules
+      - e2e_next:/app/.next
+    init: true
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        npx prisma generate
+        npx prisma db push --skip-generate
+        exec npm run dev -- -H 0.0.0.0
+
+  edge:
+    image: rust:1-bookworm
+    depends_on:
+      cloud:
+        condition: service_started
+    # front publishes the edge HTTP port (gateway network); cutting the back network must not touch it
+    networks:
+      front:
+        gw_priority: 100
+      back: {}
+    ports:
+      - "127.0.0.1:18081:8080"
+    working_dir: /work/edge
+    environment:
+      CARGO_TARGET_DIR: /cargo-target
+      CARGO_TERM_COLOR: never
+    volumes:
+      - .:/work
+      - biller-cargo-registry:/usr/local/cargo/registry
+      - biller-cargo-target:/cargo-target
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        cargo build -p biller-edge
+        mkdir -p /data /logs /etc/biller
+        printf 'listen = "0.0.0.0:8080"\ndata_dir = "/data"\nlog_dir = "/logs"\ncloud_url = "http://cloud:3000"\nhousekeeping_seconds = 3600\n' > /etc/biller/biller-edge.toml
+        exec /cargo-target/debug/biller-edge --config /etc/biller/biller-edge.toml run
+
+networks:
+  back:
+  front:
+
+volumes:
+  e2e_next:
+  biller_app_node_modules:
+    external: true
+  biller-cargo-registry:
+    external: true
+  biller-cargo-target:
+    external: true
