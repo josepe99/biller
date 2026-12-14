@@ -14,7 +14,6 @@ import OpenCashRegisterModal from "./OpenCashRegisterModal";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Clock } from "@/components/ui/clock";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
@@ -306,7 +305,6 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
               <div className="hidden lg:block">
                 <Clock showDate={true} />
               </div>
-              <ThemeToggle />
               <LogoutButton
                 variant="outline"
                 size="sm"

@@ -9,6 +9,7 @@ import { ConnectionsSection } from "@/components/features/admin/settings/connect
 import { getSettingsAction, createSettingsAction, updateSettingsAction } from "@/lib/actions/settingActions";
 import { toast } from "@/hooks/use-toast";
 import { friendlyActionError } from "@/lib/utils/action-error";
+import { AppearanceSettingsCard } from "@/components/features/admin/settings/appearance-settings-card";
 import { BusinessSettingsCard } from "@/components/features/admin/settings/business-settings-card";
 import type { InactivityConfig } from "@/lib/constants/inactivity";
 import { InactivitySettingsCard } from "@/components/features/admin/settings/inactivity-settings-card";
@@ -172,6 +173,8 @@ export function SettingsPageClient({
         onBack={handleBack}
         onCreateClick={handleCreateClick}
       />
+
+      <AppearanceSettingsCard />
 
       <BusinessSettingsCard
         canEdit={canUpdate}
