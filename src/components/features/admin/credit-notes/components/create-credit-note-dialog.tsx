@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -226,6 +227,7 @@ export function CreateCreditNoteDialog({
 
       if (!created) {
         setError("No se pudo crear la nota de crédito.");
+        toast({ variant: "destructive", title: "No se pudo crear la nota de crédito" });
         return;
       }
 
@@ -233,10 +235,13 @@ export function CreateCreditNoteDialog({
       if (createdRecord) {
         onCreated(createdRecord as CreditNoteRecord);
       }
+      toast({ title: "Nota de crédito creada" });
       onOpenChange(false);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "Error al crear la nota de crédito.");
+      const message = err instanceof Error ? err.message : "Error al crear la nota de crédito.";
+      setError(message);
+      toast({ variant: "destructive", title: "No se pudo crear la nota de crédito", description: message });
     } finally {
       setIsSubmitting(false);
     }

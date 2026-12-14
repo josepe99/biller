@@ -23,8 +23,14 @@ export function usePaymentManager({
   ) => {
     if (!user || !checkout) return;
     // Every scanned product must be saved before charging, or the invoice could miss it
-    await flushCart?.();
-    const res = await api.draft.charge(payments);
+    let res;
+    try {
+      await flushCart?.();
+      res = await api.draft.charge(payments);
+    } catch {
+      toast({ title: "No se pudo cobrar", description: "Sin conexión con el servidor.", variant: "destructive" });
+      return;
+    }
     if (!res.ok) {
       toast({ title: "No se pudo cobrar", description: res.message, variant: "destructive" });
       return;
@@ -34,6 +40,8 @@ export function usePaymentManager({
     resetCustomer();
     setIsPaymentModalOpen(false);
     await handleGenerateInvoiceNumber();
+    // Give the user a moment to read the toast: the reload below would wipe it right away
+    await new Promise((resolve) => setTimeout(resolve, 1200));
     window.location.reload();
   };
 

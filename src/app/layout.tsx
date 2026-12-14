@@ -1,6 +1,8 @@
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { CashRegisterProvider } from "@/components/checkout/CashRegisterContext";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Roboto } from 'next/font/google';
 import type { Metadata } from "next";
 import "./globals.css";
@@ -30,11 +32,14 @@ export default function RootLayout({
         enableSystem={false} // Only two options: light and dark
         disableTransitionOnChange
       >
-        <AuthProvider>
-          <CashRegisterProvider>
-            {children}
-          </CashRegisterProvider>
-        </AuthProvider>
+        <TooltipProvider delayDuration={200}>
+          <AuthProvider>
+            <CashRegisterProvider>
+              {children}
+            </CashRegisterProvider>
+          </AuthProvider>
+        </TooltipProvider>
+        <Toaster />
       </ThemeProvider>
     </body></html>
   );

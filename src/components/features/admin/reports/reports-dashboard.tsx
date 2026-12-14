@@ -363,7 +363,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               {onBack ? (
-                <Button variant="ghost" size="icon" onClick={onBack}>
+                <Button variant="ghost" size="icon" aria-label="Volver" onClick={onBack}>
                   <ChevronLeft className="h-5 w-5" />
                 </Button>
               ) : null}
@@ -918,7 +918,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             {onBack ? (
-              <Button variant="ghost" size="icon" onClick={onBack}>
+              <Button variant="ghost" size="icon" aria-label="Volver" onClick={onBack}>
                 <ChevronLeft className="h-5 w-5" />
               </Button>
             ) : null}

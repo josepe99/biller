@@ -17,6 +17,7 @@ import { Clock } from "@/components/ui/clock";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "@/hooks/use-toast";
 import { LOGO } from "@/settings";
 import Image from "next/image";
 import Link from "next/link";
@@ -156,8 +157,9 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
       const result = await openCheckout(params);
       setCashRegister(result);
       setIsOpenModal(false);
+      toast({ title: "Caja abierta", description: "Ya puedes registrar ventas." });
     } catch (e) {
-      alert("Error al abrir caja");
+      toast({ variant: "destructive", title: "No se pudo abrir la caja", description: e instanceof Error ? e.message : undefined });
     } finally {
       setLoadingOpen(false);
     }
@@ -184,8 +186,9 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
       });
       setCashRegister(null);
       setIsCloseModal(false);
+      toast({ title: "Caja cerrada" });
     } catch (e) {
-      alert("Error al cerrar caja");
+      toast({ variant: "destructive", title: "No se pudo cerrar la caja", description: e instanceof Error ? e.message : undefined });
     } finally {
       setLoadingOpen(false);
     }

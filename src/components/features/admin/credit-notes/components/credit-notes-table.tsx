@@ -61,11 +61,11 @@ export function CreditNotesTable({ notes, canUpdate, filtered, onView, onCancel 
               <TableCell>{note.issuedAt ? new Date(note.issuedAt).toLocaleString() : "-"}</TableCell>
               <TableCell>
                 <div className="flex justify-center gap-2">
-                  <Button variant="ghost" size="icon" onClick={() => onView(note)}>
+                  <Button variant="ghost" size="icon" aria-label="Ver nota de crédito" onClick={() => onView(note)}>
                     <Eye className="h-4 w-4" />
                   </Button>
                   {canUpdate && note.status !== CreditNoteStatus.CANCELLED && (
-                    <Button variant="ghost" size="icon" onClick={() => onCancel(note)}>
+                    <Button variant="ghost" size="icon" aria-label="Anular nota de crédito" onClick={() => onCancel(note)}>
                       <Ban className="h-4 w-4 text-red-500" />
                     </Button>
                   )}

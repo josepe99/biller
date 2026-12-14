@@ -19,6 +19,7 @@ export function ProductActions({ product, onEdit, onDelete }: ProductActionsProp
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Editar producto"
           onClick={onEdit ? () => onEdit(product) : undefined}
           disabled={!onEdit}
         >
@@ -27,6 +28,7 @@ export function ProductActions({ product, onEdit, onDelete }: ProductActionsProp
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Eliminar producto"
           onClick={onDelete ? () => onDelete(product.id) : undefined}
           disabled={!onDelete}
         >

@@ -77,6 +77,7 @@ export function RolesTableSection({
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Editar rol"
                         onClick={() => onEdit(role)}
                       >
                         <Edit className="h-4 w-4 text-blue-500" />

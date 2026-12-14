@@ -6,6 +6,7 @@ import { DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { useEffect, useRef, useState } from 'react';
 import { createCustomer, updateCustomer } from '@/lib/actions/customerActions';
 import { lookupRucAction } from '@/lib/actions/rucActions';
+import { toast } from '@/hooks/use-toast';
 
 
 type CustomerFormProps = {
@@ -76,15 +77,23 @@ export default function CustomerForm({ initialData, mode = 'create', initialRuc,
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    const editing = mode === 'edit' && initialData?.id;
     try {
-      if (mode === 'edit' && initialData?.id) {
+      if (editing) {
         await updateCustomer(initialData.id, form);
       } else {
         await createCustomer(form);
       }
+      toast({ title: editing ? 'Cliente actualizado' : 'Cliente creado', description: form.name });
       const submitted = form;
       setForm({ name: '', email: '', phone: '', ruc: '' });
       if (onSuccess) onSuccess(submitted);
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: editing ? 'No se pudo actualizar el cliente' : 'No se pudo crear el cliente',
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setSaving(false);
     }

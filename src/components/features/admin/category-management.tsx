@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Plus, Edit, Trash2 } from 'lucide-react'
 import { Category } from '@prisma/client'
+import { toast } from '@/hooks/use-toast'
 import { AdminListPage } from '@/components/features/admin/shared/admin-list-page'
 import { AdminFilterTabs } from '@/components/features/admin/shared/components/admin-filter-tabs'
 import type { ResourceAccess } from '@/lib/utils/server-auth'
@@ -59,23 +60,43 @@ export default function CategoryManagement({
     setFormLoading(true);
     const formData = new FormData(e.target as HTMLFormElement);
     const name = formData.get('name') as string;
-    if (editingCategory) {
-      await updateCategoryAction(sessionId!, editingCategory.id, { name });
-    } else {
-      await createCategoryAction(sessionId!, { name });
+    const editing = !!editingCategory;
+    try {
+      if (editingCategory) {
+        await updateCategoryAction(sessionId!, editingCategory.id, { name });
+      } else {
+        await createCategoryAction(sessionId!, { name });
+      }
+      toast({ title: editing ? 'Categoría actualizada' : 'Categoría creada', description: name });
+      setIsCategoryModalOpen(false);
+      setEditingCategory(null);
+      // Reload the current URL page from the server
+      router.refresh();
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: editing ? 'No se pudo actualizar la categoría' : 'No se pudo crear la categoría',
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setFormLoading(false);
     }
-    setIsCategoryModalOpen(false);
-    setEditingCategory(null);
-    setFormLoading(false);
-    // Reload the current URL page from the server
-    router.refresh();
   };
 
   const handleDeleteCategory = async () => {
     if (categoryToDelete) {
-      await deleteCategoryAction(sessionId!, categoryToDelete.id);
-      setCategoryToDelete(null);
-      router.refresh();
+      try {
+        await deleteCategoryAction(sessionId!, categoryToDelete.id);
+        toast({ title: 'Categoría eliminada', description: categoryToDelete.name });
+        setCategoryToDelete(null);
+        router.refresh();
+      } catch (error) {
+        toast({
+          variant: 'destructive',
+          title: 'No se pudo eliminar la categoría',
+          description: error instanceof Error ? error.message : undefined,
+        });
+      }
     }
   };
 

@@ -23,6 +23,7 @@ import { AdminFilterTabs } from "@/components/features/admin/shared/components/a
 import type { Paginated } from "@/lib/utils/pagination";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/hooks/use-toast";
 import { UserRole } from "@prisma/client";
 
 const PERMISSION_CREATE = "users:create";
@@ -138,8 +139,10 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
 
       refreshUsers();
       handleModalChange(false);
+      toast({ title: editingUser ? "Usuario actualizado" : "Usuario creado", description: name });
     } catch {
       setError("Error al guardar el usuario.");
+      toast({ variant: "destructive", title: "No se pudo guardar el usuario" });
     }
   };
 
@@ -156,8 +159,10 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
     try {
       await restoreUserAction(user.id);
       refreshUsers();
+      toast({ title: "Usuario reactivado", description: user.name });
     } catch {
       setError("Error al reactivar el usuario.");
+      toast({ variant: "destructive", title: "No se pudo reactivar el usuario" });
     }
   };
 
@@ -176,8 +181,10 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
       await softDeleteUserAction(userToDelete.id);
       refreshUsers();
       handleDeleteDialogChange(false);
+      toast({ title: "Usuario desactivado", description: userToDelete.name });
     } catch {
       setError("Error al eliminar el usuario.");
+      toast({ variant: "destructive", title: "No se pudo desactivar el usuario" });
     } finally {
       setIsDeleting(false);
     }

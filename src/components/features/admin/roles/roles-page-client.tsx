@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import { createRoleAction, updateRoleAction } from "@/lib/actions/roleActions";
 import type { Paginated } from "@/lib/utils/pagination";
 import { AdminListPage } from "@/components/features/admin/shared/admin-list-page";
@@ -99,8 +100,10 @@ export function RolesPageClient({
 
         if (!updated || typeof updated.id !== "string") {
           setError("Error: El rol actualizado no es válido.");
+          toast({ variant: "destructive", title: "No se pudo actualizar el rol" });
           return;
         }
+        toast({ title: "Rol actualizado", description: name });
       } else {
         if (!canCreate) {
           setError("No tienes permisos para crear roles.");
@@ -115,8 +118,10 @@ export function RolesPageClient({
 
         if (!created || typeof created.id !== "string") {
           setError("Error: El rol creado no es válido.");
+          toast({ variant: "destructive", title: "No se pudo crear el rol" });
           return;
         }
+        toast({ title: "Rol creado", description: name });
       }
 
       handleModalChange(false);
@@ -124,6 +129,7 @@ export function RolesPageClient({
       router.refresh();
     } catch {
       setError("Error al guardar el rol");
+      toast({ variant: "destructive", title: "Error al guardar el rol" });
     }
   };
 

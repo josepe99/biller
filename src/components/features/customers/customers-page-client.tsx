@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/hooks/use-toast";
 
 import { getCustomersPage, deleteCustomer } from "@/lib/actions/customerActions";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -210,8 +211,10 @@ export function CustomersPageClient({ initialPage, initialQuery, permissions }: 
       await deleteCustomer(customerToDelete.id);
       await refreshCustomers(searchQuery, page, pageSize);
       handleDeleteDialogChange(false);
+      toast({ title: "Cliente eliminado", description: customerToDelete.name });
     } catch {
       setError("Error al eliminar el cliente.");
+      toast({ variant: "destructive", title: "No se pudo eliminar el cliente" });
     } finally {
       setIsDeleting(false);
     }

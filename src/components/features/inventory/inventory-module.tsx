@@ -26,6 +26,7 @@ import { useAuth } from '@/components/auth/auth-provider'
 import { PageHeader } from '@/components/layout/page-header'
 import { useState, useEffect, useRef } from 'react'
 import { Category } from '@prisma/client'
+import { toast } from '@/hooks/use-toast'
 import { Product } from '@/lib/types'
 
 interface InventoryModuleProps {
@@ -206,8 +207,9 @@ export default function InventoryModule({
           )
           // The edit may move the product out of the current filter / page
           setReloadToken(token => token + 1)
+          toast({ title: 'Producto actualizado', description: productData.name })
         } else {
-          alert('Error al actualizar producto')
+          toast({ variant: 'destructive', title: 'No se pudo actualizar el producto' })
           return
         }
       } else {
@@ -216,14 +218,15 @@ export default function InventoryModule({
         }
         // The list is paged, so ask the server whether the barcode is taken
         if (productData.barcode && (await getProductByBarcodeAction(productData.barcode))) {
-          alert('Error: Ya existe un producto con este codigo de barras.')
+          toast({ variant: 'destructive', title: 'Código de barras duplicado', description: 'Ya existe un producto con este código de barras.' })
           return
         }
         const newProduct = await addProductAction(productData)
         if (newProduct) {
           setReloadToken(token => token + 1)
+          toast({ title: 'Producto creado', description: productData.name })
         } else {
-          alert('Error al crear producto')
+          toast({ variant: 'destructive', title: 'No se pudo crear el producto' })
           return
         }
       }
@@ -231,7 +234,7 @@ export default function InventoryModule({
       setEditingProduct(null)
     } catch (error) {
       console.error('Error saving product:', error)
-      alert('Error al guardar el producto. Por favor, intenta de nuevo.')
+      toast({ variant: 'destructive', title: 'Error al guardar el producto', description: 'Por favor, intenta de nuevo.' })
     }
   }
 
@@ -246,12 +249,13 @@ export default function InventoryModule({
         setReloadToken(token => token + 1)
         setIsDeleteModalOpen(false)
         setProductToDelete(null)
+        toast({ title: 'Producto eliminado', description: productToDelete.name })
       } else {
-        alert(`Error al eliminar producto: ${result.error || 'Error desconocido'}`)
+        toast({ variant: 'destructive', title: 'No se pudo eliminar el producto', description: result.error || 'Error desconocido' })
       }
     } catch (error) {
       console.error('Error deleting product:', error)
-      alert('Error al eliminar el producto. Por favor, intenta de nuevo.')
+      toast({ variant: 'destructive', title: 'Error al eliminar el producto', description: 'Por favor, intenta de nuevo.' })
     }
   }
 

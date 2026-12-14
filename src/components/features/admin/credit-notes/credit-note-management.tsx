@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -84,6 +85,7 @@ export default function CreditNoteManagement({
       );
       refresh();
       setNoteToCancel(null);
+      toast({ title: "Nota de crédito anulada" });
       if (updated) {
         const updatedRecord = await getCreditNoteByIdAction(noteToCancel.id);
         if (updatedRecord) {
@@ -93,6 +95,7 @@ export default function CreditNoteManagement({
     } catch (err) {
       console.error(err);
       setError("No se pudo cancelar la nota de crédito.");
+      toast({ variant: "destructive", title: "No se pudo anular la nota de crédito" });
     } finally {
       setIsCancelling(false);
     }
