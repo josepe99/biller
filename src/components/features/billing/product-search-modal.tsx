@@ -12,7 +12,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
@@ -22,7 +21,6 @@ import { TablePagination } from '@/components/ui/table-pagination'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { useState, useEffect, useRef } from 'react'
 import { ScanButton } from '@/components/ui/barcode-scanner'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Product } from '@/lib/types'
@@ -175,9 +173,6 @@ export default function ProductSearchModal({
             onPageSizeChange={(size) => filterProductsForModal(modalSearchTerm, 1, size)}
           />
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cerrar</Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -34,7 +34,8 @@ export class ProductDatasource {
   /** Exact barcode match (used by scanners). Returns null when not found. */
   async getProductByBarcode(barcode: string) {
     const product = await prisma.product.findFirst({
-      where: { barcode, deletedAt: null },
+      // Products created from the app have no `deletedAt` field at all, and `deletedAt: null` does not match those
+      where: { barcode, OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] },
       include: { category: true },
     });
     if (!product) return null;

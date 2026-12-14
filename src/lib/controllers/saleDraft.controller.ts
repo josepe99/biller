@@ -94,7 +94,7 @@ export class SaleDraftController {
     const draft = await this.ensureDraft(await this.context())
     const line = draft.saleItems.find((i) => i.productId === productId)
     const product =
-      line?.product ?? (await prisma.product.findFirst({ where: { id: productId, deletedAt: null } }))
+      line?.product ?? (await prisma.product.findFirst({ where: { id: productId, OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } }))
     if (!product) throw new CustomError('Producto no encontrado.', 'PRODUCT_NOT_FOUND')
 
     if (line) {
