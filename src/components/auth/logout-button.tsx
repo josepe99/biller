@@ -13,6 +13,8 @@ interface LogoutButtonProps {
   className?: string
   showIcon?: boolean
   children?: React.ReactNode
+  /** Accessible name and tooltip, for when the visible text is hidden on small screens */
+  tooltip?: string
 }
 
 export function LogoutButton({ 
@@ -20,7 +22,8 @@ export function LogoutButton({
   size = 'default', 
   className = '',
   showIcon = true,
-  children 
+  children,
+  tooltip,
 }: LogoutButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
@@ -54,8 +57,10 @@ export function LogoutButton({
       className={className}
       onClick={handleLogout}
       disabled={isLoading}
+      aria-label={tooltip}
+      tooltip={tooltip}
     >
-      {showIcon && <LogOut className="h-4 w-4 mr-2" />}
+      {showIcon && <LogOut className="h-4 w-4" />}
       {children || (isLoading ? 'Signing out...' : 'Logout')}
     </Button>
   )

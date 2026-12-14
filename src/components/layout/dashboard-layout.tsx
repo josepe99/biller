@@ -6,7 +6,7 @@ import { getSettingsByNameAction } from "@/lib/actions/settingActions";
 import { SessionValidator } from "@/components/auth/session-validator";
 import { InactivityWatcher } from "@/components/auth/inactivity-watcher";
 import { getLowStockCountAction } from "@/lib/actions/productActions";
-import { LayoutDashboard, ShoppingCart, Package, Users, Wallet, History } from "lucide-react";
+import { LayoutDashboard, ShoppingCart, Package, Users, Wallet, History, Lock, Unlock } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import CloseCashRegisterModal from "./CloseCashRegisterModal";
@@ -248,44 +248,46 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
         {/* Main Content Area */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Top Bar */}
-          <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b bg-white dark:bg-card px-3 py-2 shadow-sm md:min-h-16 md:px-6">
-            <div className="flex min-w-0 items-center space-x-2 md:space-x-3">
+          <header className="flex min-h-14 items-center justify-between gap-2 border-b bg-white dark:bg-card px-3 py-2 shadow-sm md:min-h-16 md:gap-4 md:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
               <Image
                 src={businessLogo}
                 alt="POS Icon"
                 width={25}
                 height={25}
+                className="shrink-0"
                 priority
               />
-              <h1 className="truncate text-base font-semibold text-orange-500 md:text-xl">
+              <h1 className="truncate text-base font-semibold text-orange-500 md:text-xl" title={businessName}>
                 {businessName}
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-gray-600 dark:text-gray-400 md:gap-4">
+            <div className="flex shrink-0 items-center gap-1.5 text-gray-600 dark:text-gray-400 sm:gap-2 md:gap-4">
+              {/* Only the action: its colour already says the state (orange = open it, red = close it) */}
               {!cashRegister ? (
                 <>
-                  <span>
-                    <Badge variant="destructive">Caja cerrada</Badge>
-                  </span>
                   <Button
-                    className="bg-orange-500 hover:bg-orange-600 text-white"
+                    className="bg-orange-500 px-2.5 text-white hover:bg-orange-600 sm:px-3"
                     size="sm"
+                    aria-label="Abrir caja"
+                    tooltip="Abrir caja"
                     onClick={() => setIsOpenModal(true)}
                   >
-                    Abrir caja
+                    <Unlock />
+                    <span className="hidden sm:inline">Abrir caja</span>
                   </Button>
                 </>
               ) : (
                 <>
-                  <span>
-                    <Badge variant="default">Caja abierta</Badge>
-                  </span>
                   <Button
-                    className="bg-red-500 hover:bg-red-600 text-white"
+                    className="bg-red-500 px-2.5 text-white hover:bg-red-600 sm:px-3"
                     size="sm"
+                    aria-label="Cerrar caja"
+                    tooltip="Cerrar caja"
                     onClick={() => setIsCloseModal(true)}
                   >
-                    Cerrar caja
+                    <Lock />
+                    <span className="hidden sm:inline">Cerrar caja</span>
                   </Button>
                   <CloseCashRegisterModal
                     open={isCloseModal}
@@ -308,9 +310,10 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
               <LogoutButton
                 variant="outline"
                 size="sm"
-                className="border-orange-200 dark:border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-500/10"
+                tooltip="Cerrar sesión"
+                className="border-orange-200 px-2.5 text-orange-600 hover:bg-orange-50 dark:border-orange-500/40 dark:text-orange-400 dark:hover:bg-orange-500/10 sm:px-3"
               >
-                Cerrar Sesión
+                <span className="hidden sm:inline">Cerrar Sesión</span>
               </LogoutButton>
             </div>
           </header>
