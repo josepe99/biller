@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/edge-core",
+    "crates/edge-store",
+    "crates/edge-sync",
+    "crates/edge-api",
+    "crates/biller-edge",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "1"
+proptest = "1"
