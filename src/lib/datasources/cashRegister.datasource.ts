@@ -1,4 +1,5 @@
 import { CashRegister, CashRegisterStatus, Checkout, Prisma } from '@prisma/client';
+import { deleteWithTombstone } from '@/lib/sync/tombstones';
 import { prisma } from '@/lib/prisma';
 import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination';
 
@@ -121,7 +122,7 @@ export class CashRegisterDatasource {
   }
 
   async delete(id: string): Promise<CashRegister> {
-    return prisma.cashRegister.delete({ where: { id } });
+    return deleteWithTombstone<CashRegister>('cashRegister', id);
   }
 
   getActiveByUser(userId: string): Promise<CashRegister & { checkout: Checkout | null } | null> {

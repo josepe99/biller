@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { deleteWithTombstone } from '../sync/tombstones';
 import { prisma } from '../prisma';
 import { buildPage, normalizePagination, type PaginationParams } from '../utils/pagination';
 
@@ -202,7 +203,7 @@ export class ProductDatasource {
   }
 
   async deleteProduct(id: string) {
-    return prisma.product.delete({ where: { id } });
+    return deleteWithTombstone('product', id);
   }
 
   async lowStockCount(threshold: number = 5) {

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { deleteManyWithTombstones } from '@/lib/sync/tombstones'
 import { UserRoleAssignment } from '@prisma/client'
 
 export class UserRoleAssignmentDatasource {
@@ -11,8 +12,7 @@ export class UserRoleAssignmentDatasource {
   }
 
   async deleteByUserId(userId: string): Promise<number> {
-    const deleted = await prisma.userRoleAssignment.deleteMany({ where: { userId } })
-    return deleted.count
+    return deleteManyWithTombstones('userRoleAssignment', { userId })
   }
 
   async create(userId: string, roleId: string, assignedBy?: string): Promise<UserRoleAssignment> {

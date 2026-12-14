@@ -1,4 +1,5 @@
 import { User, Prisma, UserRole } from '@prisma/client'
+import { deleteWithTombstone } from '@/lib/sync/tombstones'
 import { prisma } from '@/lib/prisma'
 import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination'
 
@@ -210,9 +211,7 @@ export class UserDatasource {
    * Hard delete user by ID
    */
   async delete(id: string): Promise<User> {
-    return await prisma.user.delete({
-      where: { id },
-    })
+    return await deleteWithTombstone<User>('user', id)
   }
 
   /**

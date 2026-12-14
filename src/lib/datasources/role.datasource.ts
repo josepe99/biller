@@ -1,5 +1,6 @@
 // Role Datasource - CRUD (except delete), with permissions management
 import { Prisma } from '@prisma/client';
+import { deleteManyWithTombstones } from '@/lib/sync/tombstones';
 import { prisma } from '../prisma';
 import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
 
@@ -83,12 +84,11 @@ export class RoleDatasource {
     const now = new Date();
     // Soft delete de los permisos a eliminar
     if (permissionsToRemove && permissionsToRemove.length > 0) {
-      await prisma.rolePermission.deleteMany({
-        where: {
-          roleId,
-          permissionId: { in: permissionsToRemove },
-          deletedAt: null,
-        },
+      // Real delete (not soft): record a tombstone so local servers drop the permission too
+      await deleteManyWithTombstones('rolePermission', {
+        roleId,
+        permissionId: { in: permissionsToRemove },
+        deletedAt: null,
       });
     }
     // Agregar los nuevos permisos (solo si no existen y no están activos)
