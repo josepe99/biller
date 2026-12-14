@@ -45,3 +45,8 @@ without asking the programmer.
 - **`ajv`/`ajv-formats` are runtime dependencies** now (the cloud validates incoming messages against the shared schema).
 - **Checkout numbering:** assigning checkouts to an edge fails when two checkouts share (prefix, middle) anywhere in the system
   (`CHECKOUT_NUMBERING_CONFLICT`), because `Sale.saleNumber` is unique globally.
+- **Customers need a RUC to sync.** `Customer.ruc` is `@unique` and MongoDB treats `null` as a value, so the database can hold
+  only ONE customer without RUC (a pre-existing limit of the cloud). A `customer.upsert` without RUC is rejected on its own
+  (`INVALID_PAYLOAD`, the batch goes on). The edge must require a RUC before creating a customer offline.
+- **Close of a cash register** reuses `CashRegisterController.closeCheckout` (not inside the receipt transaction); replays are
+  detected by comparing `closedAt`/`closedById` of the already-closed register.
