@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://biller.com.py/sync-protocol/sync.schema.json",
+  "title": "Biller cloud <-> edge sync protocol",
+  "description": "Single source of truth of the sync contract (docs/offline/02-sync-protocol.md). Validated by the TypeScript tests (ajv) and by the Rust edge tests (jsonschema) against the same fixtures in sync-protocol/fixtures.",
+  "$defs": {
+    "ObjectId": { "type": "string", "pattern": "^[0-9a-f]{24}$" },
+    "Uuid": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+    "DateTime": { "type": "string", "format": "date-time" },
+    "NullableDateTime": { "type": ["string", "null"], "format": "date-time" },
+    "NullableString": { "type": ["string", "null"] },
+    "InvoiceNumber": { "type": "string", "pattern": "^[0-9]{3}-[0-9]{3}-[0-9]{7}$" },
+    "PaymentMethod": {
+      "enum": ["CASH", "DEBIT_CARD", "CREDIT_CARD", "TIGO_MONEY", "PERSONAL_PAY", "BANK_TRANSFER", "QR_PAYMENT", "CRYPTO", "CHEQUE", "OTHER"]
+    },
+    "MoneyMap": { "type": "object", "additionalProperties": { "type": "number" } },
+
+    "UserRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "email", "name", "lastname", "password", "role", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "lastname": { "type": "string" },
+        "password": { "type": "string", "description": "bcrypt hash; the only secret that reaches the edge (needed to log in offline)" },
+        "role": { "enum": ["ADMIN", "MANAGER", "CASHIER"] },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "RoleRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "description": { "$ref": "#/$defs/NullableString" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "PermissionRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "resource", "action", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "description": { "$ref": "#/$defs/NullableString" },
+        "resource": { "type": "string" },
+        "action": { "type": "string" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "RolePermissionRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "roleId", "permissionId", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "roleId": { "$ref": "#/$defs/ObjectId" },
+        "permissionId": { "$ref": "#/$defs/ObjectId" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "UserRoleRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "userId", "roleId", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "userId": { "$ref": "#/$defs/ObjectId" },
+        "roleId": { "$ref": "#/$defs/ObjectId" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "CategoryRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "color", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "color": { "$ref": "#/$defs/NullableString" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "ProductRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "price", "barcode", "stock", "categoryId", "discount", "unity", "iva", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "description": { "$ref": "#/$defs/NullableString" },
+        "price": { "type": "number", "minimum": 0 },
+        "barcode": { "$ref": "#/$defs/NullableString" },
+        "stock": { "type": "integer" },
+        "categoryId": { "oneOf": [{ "$ref": "#/$defs/ObjectId" }, { "type": "null" }] },
+        "discount": { "type": "integer", "minimum": 0 },
+        "unity": { "enum": ["UN", "KG", "G", "L", "ML", "PACK", "CAJA", "DOC", "PAR", "M", "CM", "MM", "OTRO"] },
+        "iva": { "type": "integer" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "CustomerRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "email", "phone", "address", "ruc", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "email": { "$ref": "#/$defs/NullableString" },
+        "phone": { "$ref": "#/$defs/NullableString" },
+        "address": { "$ref": "#/$defs/NullableString" },
+        "ruc": { "$ref": "#/$defs/NullableString" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "CheckoutRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "invoicePrefix", "invoiceMiddle", "invoiceSequence", "isPrincipal", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "type": "string" },
+        "description": { "$ref": "#/$defs/NullableString" },
+        "invoicePrefix": { "type": "string", "pattern": "^[0-9]{3}$" },
+        "invoiceMiddle": { "type": "string", "pattern": "^[0-9]{3}$" },
+        "invoiceSequence": { "type": "integer", "minimum": 0 },
+        "isPrincipal": { "type": "boolean" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "SettingsRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "values", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "name": { "enum": ["business_setting", "inactivity_setting"], "description": "allow-list: no other Settings row ever leaves the cloud" },
+        "values": {},
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "CashRegisterRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "checkoutId", "openedById", "closedById", "openedAt", "closedAt", "status", "initialCash", "expectedMoney", "missingMoney", "openingNotes", "closingNotes", "deletedAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "checkoutId": { "$ref": "#/$defs/ObjectId" },
+        "openedById": { "$ref": "#/$defs/ObjectId" },
+        "closedById": { "oneOf": [{ "$ref": "#/$defs/ObjectId" }, { "type": "null" }] },
+        "openedAt": { "$ref": "#/$defs/DateTime" },
+        "closedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "status": { "enum": ["OPEN", "CLOSED", "SUSPENDED"] },
+        "initialCash": { "type": "number" },
+        "expectedMoney": { "oneOf": [{ "$ref": "#/$defs/MoneyMap" }, { "type": "null" }] },
+        "missingMoney": { "oneOf": [{ "$ref": "#/$defs/MoneyMap" }, { "type": "null" }] },
+        "openingNotes": { "$ref": "#/$defs/NullableString" },
+        "closingNotes": { "$ref": "#/$defs/NullableString" },
+        "deletedAt": { "$ref": "#/$defs/NullableDateTime" },
+        "updatedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "TombstoneRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entity", "entityId", "deletedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ObjectId" },
+        "entity": { "type": "string" },
+        "entityId": { "$ref": "#/$defs/ObjectId" },
+        "deletedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+
+    "PullEntity": {
+      "enum": ["permissions", "roles", "role_permissions", "users", "user_roles", "categories", "products", "customers", "checkouts", "settings", "cash_registers", "tombstones"]
+    },
+    "PullResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity", "items", "nextCursor", "hasMore", "serverTime"],
+      "properties": {
+        "entity": { "$ref": "#/$defs/PullEntity" },
+        "items": { "type": "array" },
+        "nextCursor": { "type": ["string", "null"] },
+        "hasMore": { "type": "boolean" },
+        "serverTime": { "$ref": "#/$defs/DateTime" }
+      },
+      "allOf": [
+        { "if": { "properties": { "entity": { "const": "users" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/UserRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "roles" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/RoleRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "permissions" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/PermissionRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "role_permissions" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/RolePermissionRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "user_roles" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/UserRoleRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "categories" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/CategoryRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "products" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/ProductRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "customers" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/CustomerRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "checkouts" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/CheckoutRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "settings" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/SettingsRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "cash_registers" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/CashRegisterRow" } } } } },
+        { "if": { "properties": { "entity": { "const": "tombstones" } } }, "then": { "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/TombstoneRow" } } } } }
+      ]
+    },
+
+    "PairRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "version"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" }
+      }
+    },
+    "PairResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edgeId", "apiKey", "checkouts", "serverTime"],
+      "properties": {
+        "edgeId": { "$ref": "#/$defs/ObjectId" },
+        "apiKey": { "type": "string", "minLength": 32 },
+        "checkouts": { "type": "array", "items": { "$ref": "#/$defs/CheckoutRow" } },
+        "serverTime": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "TimeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serverTime"],
+      "properties": { "serverTime": { "$ref": "#/$defs/DateTime" } }
+    },
+    "NumberBlockRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checkoutId", "size"],
+      "properties": {
+        "checkoutId": { "$ref": "#/$defs/ObjectId" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "NumberBlockResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockId", "checkoutId", "prefix", "middle", "fromSeq", "toSeq"],
+      "properties": {
+        "blockId": { "$ref": "#/$defs/ObjectId" },
+        "checkoutId": { "$ref": "#/$defs/ObjectId" },
+        "prefix": { "type": "string", "pattern": "^[0-9]{3}$" },
+        "middle": { "type": "string", "pattern": "^[0-9]{3}$" },
+        "fromSeq": { "type": "integer", "minimum": 1 },
+        "toSeq": { "type": "integer", "minimum": 1 }
+      }
+    },
+
+    "Ref": {
+      "description": "Reference to a record: already in the cloud (cloudId) or created by this edge in an earlier command (clientId).",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["cloudId"], "properties": { "cloudId": { "$ref": "#/$defs/ObjectId" } } },
+        { "type": "object", "additionalProperties": false, "required": ["clientId"], "properties": { "clientId": { "$ref": "#/$defs/Uuid" } } }
+      ]
+    },
+
+    "CustomerUpsertPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientId", "name"],
+      "properties": {
+        "clientId": { "$ref": "#/$defs/Uuid" },
+        "name": { "type": "string", "minLength": 1 },
+        "ruc": { "$ref": "#/$defs/NullableString" },
+        "email": { "$ref": "#/$defs/NullableString" },
+        "phone": { "$ref": "#/$defs/NullableString" },
+        "address": { "$ref": "#/$defs/NullableString" }
+      }
+    },
+    "CashRegisterOpenPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientId", "checkoutId", "openedById", "initialCash", "openedAt"],
+      "properties": {
+        "clientId": { "$ref": "#/$defs/Uuid" },
+        "checkoutId": { "$ref": "#/$defs/ObjectId" },
+        "openedById": { "$ref": "#/$defs/ObjectId" },
+        "initialCash": { "type": "number", "minimum": 0 },
+        "openingNotes": { "$ref": "#/$defs/NullableString" },
+        "openedAt": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+    "SaleItemPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "quantity", "unitPrice", "total", "listPrice", "discountPercent", "removed"],
+      "properties": {
+        "productId": { "$ref": "#/$defs/ObjectId" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "unitPrice": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 },
+        "listPrice": { "type": ["number", "null"] },
+        "discountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "removed": { "type": "boolean", "description": "soft-deleted line kept for the audit trail" },
+        "removedById": { "oneOf": [{ "$ref": "#/$defs/ObjectId" }, { "type": "null" }] },
+        "requestedById": { "oneOf": [{ "$ref": "#/$defs/ObjectId" }, { "type": "null" }] }
+      }
+    },
+    "SalePaymentPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "amount"],
+      "properties": {
+        "method": { "$ref": "#/$defs/PaymentMethod" },
+        "amount": { "type": "number", "minimum": 0 },
+        "voucherIdentifier": { "$ref": "#/$defs/NullableString" }
+      }
+    },
+    "SaleCompletePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientId", "saleNumber", "checkoutId", "cashRegisterRef", "userId", "customerRef", "createdAt", "items", "payments", "totals"],
+      "properties": {
+        "clientId": { "$ref": "#/$defs/Uuid" },
+        "saleNumber": { "$ref": "#/$defs/InvoiceNumber" },
+        "checkoutId": { "$ref": "#/$defs/ObjectId" },
+        "cashRegisterRef": { "$ref": "#/$defs/Ref" },
+        "userId": { "$ref": "#/$defs/ObjectId" },
+        "customerRef": { "oneOf": [{ "$ref": "#/$defs/Ref" }, { "type": "null" }] },
+        "createdAt": { "$ref": "#/$defs/DateTime" },
+        "notes": { "$ref": "#/$defs/NullableString" },
+        "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/SaleItemPayload" } },
+        "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/SalePaymentPayload" } },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "subtotal", "tax", "discount"],
+          "properties": {
+            "total": { "type": "number", "minimum": 0 },
+            "subtotal": { "type": "number" },
+            "tax": { "type": "number", "minimum": 0 },
+            "discount": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "CashRegisterClosePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cashRegisterRef", "closedById", "finalAmounts", "closedAt"],
+      "properties": {
+        "cashRegisterRef": { "$ref": "#/$defs/Ref" },
+        "closedById": { "$ref": "#/$defs/ObjectId" },
+        "finalAmounts": { "$ref": "#/$defs/MoneyMap" },
+        "closingNotes": { "$ref": "#/$defs/NullableString" },
+        "closedAt": { "$ref": "#/$defs/DateTime" },
+        "assumeExactCount": { "type": "boolean" }
+      }
+    },
+
+    "Command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "occurredAt", "payload"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "type": { "enum": ["customer.upsert", "cashRegister.open", "sale.complete", "cashRegister.close"] },
+        "occurredAt": { "$ref": "#/$defs/DateTime" },
+        "payload": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "customer.upsert" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/CustomerUpsertPayload" } } } },
+        { "if": { "properties": { "type": { "const": "cashRegister.open" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/CashRegisterOpenPayload" } } } },
+        { "if": { "properties": { "type": { "const": "sale.complete" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/SaleCompletePayload" } } } },
+        { "if": { "properties": { "type": { "const": "cashRegister.close" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/CashRegisterClosePayload" } } } }
+      ]
+    },
+    "PushRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands"],
+      "properties": { "commands": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/Command" } } }
+    },
+    "RejectionCode": {
+      "enum": ["CHECKOUT_NOT_OWNED", "UNKNOWN_USER", "UNKNOWN_PRODUCT", "UNKNOWN_REF", "NUMBER_OUT_OF_BLOCK", "NUMBER_CONFLICT", "TOTALS_MISMATCH", "PAYMENTS_MISMATCH", "CASH_REGISTER_CONFLICT", "DEPENDENCY_REJECTED", "INVALID_PAYLOAD"]
+    },
+    "CommandResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "status": { "enum": ["APPLIED", "REJECTED"] },
+        "cloudId": { "oneOf": [{ "$ref": "#/$defs/ObjectId" }, { "type": "null" }] },
+        "code": { "oneOf": [{ "$ref": "#/$defs/RejectionCode" }, { "type": "null" }] },
+        "message": { "$ref": "#/$defs/NullableString" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "REJECTED" } } }, "then": { "required": ["code"], "properties": { "code": { "$ref": "#/$defs/RejectionCode" } } } }
+      ]
+    },
+    "PushResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["results"],
+      "properties": { "results": { "type": "array", "items": { "$ref": "#/$defs/CommandResult" } } }
+    }
+  }
+}

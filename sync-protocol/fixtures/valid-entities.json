@@ -1,0 +1,64 @@
+{
+  "_comment": "One valid page for the remaining pull entities, so every entity of the contract has an example.",
+  "cases": [
+    {
+      "name": "pull roles",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "roles",
+        "items": [{ "id": "64b000000000000000000501", "name": "Cashier", "description": "Caja", "deletedAt": null, "updatedAt": "2026-12-01T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "pull permissions",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "permissions",
+        "items": [{ "id": "64b000000000000000000601", "name": "sales:read", "description": null, "resource": "sales", "action": "read", "deletedAt": null, "updatedAt": "2026-12-01T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "pull role permissions",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "role_permissions",
+        "items": [{ "id": "64b000000000000000000701", "roleId": "64b000000000000000000501", "permissionId": "64b000000000000000000601", "deletedAt": null, "updatedAt": "2026-12-01T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "pull user roles",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "user_roles",
+        "items": [{ "id": "64b000000000000000000801", "userId": "64b0000000000000000000b1", "roleId": "64b000000000000000000501", "deletedAt": null, "updatedAt": "2026-12-01T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "pull categories",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "categories",
+        "items": [{ "id": "64b0000000000000000000c1", "name": "Bebidas", "color": "#ff8800", "deletedAt": null, "updatedAt": "2026-12-01T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "pull customers",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "customers",
+        "items": [{ "id": "64b000000000000000000901", "name": "Ana Gómez", "email": "ana@correo.com.py", "phone": "0981123456", "address": null, "ruc": "1234567-8", "deletedAt": null, "updatedAt": "2026-12-05T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "command result: duplicate customer merged by RUC returns the existing cloud id",
+      "schema": "CommandResult",
+      "value": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e01", "status": "APPLIED", "cloudId": "64b000000000000000000901" }
+    }
+  ]
+}

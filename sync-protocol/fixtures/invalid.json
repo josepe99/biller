@@ -1,0 +1,131 @@
+{
+  "_comment": "Messages that MUST be rejected by the schema. `why` documents the rule each one protects.",
+  "cases": [
+    {
+      "name": "a product row with an extra field (a leak of anything not in the contract fails)",
+      "why": "additionalProperties:false on every row: secrets can never ride along",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "products",
+        "items": [{
+          "id": "64b0000000000000000000a1", "name": "X", "description": null, "price": 1, "barcode": null, "stock": 0, "categoryId": null,
+          "discount": 0, "unity": "UN", "iva": 10, "deletedAt": null, "updatedAt": "2026-12-14T12:00:00.000Z", "cost": 500
+        }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "users rows must carry the hash and nothing else secret (login attempts are not synced)",
+      "why": "only the listed user fields reach the edge",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "users",
+        "items": [{
+          "id": "64b0000000000000000000b1", "email": "a@b.com", "name": "A", "lastname": "B", "password": "x", "role": "ADMIN",
+          "deletedAt": null, "updatedAt": "2026-12-10T09:00:00.000Z", "loginAttempts": 3
+        }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "a Settings row that is not allow-listed",
+      "why": "only business_setting and inactivity_setting may leave the cloud (email/POS secrets live in Connection)",
+      "schema": "PullResponse",
+      "value": {
+        "entity": "settings",
+        "items": [{ "id": "64b0000000000000000000e1", "name": "email_setting", "values": { "password": "secret" }, "updatedAt": "2026-12-02T00:00:00.000Z" }],
+        "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z"
+      }
+    },
+    {
+      "name": "an unknown pull entity (Connection must never be pullable)",
+      "why": "entity enum is closed",
+      "schema": "PullResponse",
+      "value": { "entity": "connections", "items": [], "nextCursor": null, "hasMore": false, "serverTime": "2026-12-14T12:00:01.000Z" }
+    },
+    {
+      "name": "sale number with the wrong shape",
+      "why": "PPP-MMM-SSSSSSS",
+      "schema": "Command",
+      "value": {
+        "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e03", "type": "sale.complete", "occurredAt": "2026-12-14T11:58:03.120Z",
+        "payload": {
+          "clientId": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e93", "saleNumber": "DRAFT-1", "checkoutId": "64b0000000000000000000d1",
+          "cashRegisterRef": { "cloudId": "64b0000000000000000000f1" }, "userId": "64b0000000000000000000b1", "customerRef": null,
+          "createdAt": "2026-12-14T11:58:03.120Z",
+          "items": [{ "productId": "64b0000000000000000000a1", "quantity": 1, "unitPrice": 1, "total": 1, "listPrice": 1, "discountPercent": 0, "removed": false }],
+          "payments": [{ "method": "CASH", "amount": 1 }],
+          "totals": { "total": 1, "subtotal": 1, "tax": 0, "discount": 0 }
+        }
+      }
+    },
+    {
+      "name": "a sale without items",
+      "why": "a sale needs at least one line",
+      "schema": "Command",
+      "value": {
+        "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e03", "type": "sale.complete", "occurredAt": "2026-12-14T11:58:03.120Z",
+        "payload": {
+          "clientId": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e93", "saleNumber": "001-002-0000042", "checkoutId": "64b0000000000000000000d1",
+          "cashRegisterRef": { "cloudId": "64b0000000000000000000f1" }, "userId": "64b0000000000000000000b1", "customerRef": null,
+          "createdAt": "2026-12-14T11:58:03.120Z", "items": [], "payments": [{ "method": "CASH", "amount": 1 }],
+          "totals": { "total": 1, "subtotal": 1, "tax": 0, "discount": 0 }
+        }
+      }
+    },
+    {
+      "name": "a reference with both cloudId and clientId",
+      "why": "Ref is exactly one of the two",
+      "schema": "Ref",
+      "value": { "cloudId": "64b0000000000000000000f1", "clientId": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e92" }
+    },
+    {
+      "name": "an unknown command type",
+      "why": "closed enum",
+      "schema": "Command",
+      "value": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e05", "type": "product.delete", "occurredAt": "2026-12-14T11:58:03.120Z", "payload": {} }
+    },
+    {
+      "name": "a command whose payload does not match its type",
+      "why": "payload is validated by type",
+      "schema": "Command",
+      "value": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e05", "type": "customer.upsert", "occurredAt": "2026-12-14T11:58:03.120Z", "payload": { "name": "sin clientId" } }
+    },
+    {
+      "name": "an empty push",
+      "why": "at least one command",
+      "schema": "PushRequest",
+      "value": { "commands": [] }
+    },
+    {
+      "name": "more than 200 commands in one push",
+      "why": "batch limit",
+      "schema": "PushRequest",
+      "generate": { "repeat": 201, "of": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e05", "type": "customer.upsert", "occurredAt": "2026-12-14T11:58:03.120Z", "payload": { "clientId": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e91", "name": "Ana" } }, "into": "commands" }
+    },
+    {
+      "name": "a rejected result without a code",
+      "why": "a rejection always says why",
+      "schema": "CommandResult",
+      "value": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e03", "status": "REJECTED", "cloudId": null, "message": "no" }
+    },
+    {
+      "name": "a rejection code that is not in the contract",
+      "why": "closed enum of codes",
+      "schema": "CommandResult",
+      "value": { "id": "018f4a6e-1c2d-7b3a-8e5f-0a1b2c3d4e03", "status": "REJECTED", "code": "SOMETHING_ELSE" }
+    },
+    {
+      "name": "number block size above the limit",
+      "why": "max 1000 per request",
+      "schema": "NumberBlockRequest",
+      "value": { "checkoutId": "64b0000000000000000000d1", "size": 5000 }
+    },
+    {
+      "name": "pairing code in the wrong format",
+      "why": "AAAA-BBBB",
+      "schema": "PairRequest",
+      "value": { "code": "abc", "name": "Local", "version": "0.1.0" }
+    }
+  ]
+}
