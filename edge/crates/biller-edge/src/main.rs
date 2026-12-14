@@ -6,7 +6,7 @@ mod config;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use config::Config;
-use edge_api::{AppState, NoSync};
+use edge_api::{AppState, SyncInfo};
 use edge_store::Store;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -26,6 +26,17 @@ struct Cli {
 enum Cmd {
     /// Start the server
     Run,
+    /// Link this server to the cloud with the one-time code shown in the admin screen
+    Pair {
+        #[arg(long)]
+        code: String,
+        /// Cloud address (defaults to cloud_url of the config file)
+        #[arg(long)]
+        cloud_url: Option<String>,
+        /// Name shown in the cloud
+        #[arg(long, default_value = "biller-edge")]
+        name: String,
+    },
     /// Show the state of the local database
     Status,
     /// Copy the database to a backup file now
@@ -57,6 +68,24 @@ fn main() -> Result<()> {
 
     match cli.command {
         Cmd::Run => tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(run(cfg, db_path)),
+        Cmd::Pair { code, cloud_url, name } => {
+            let url = cloud_url
+                .or(cfg.cloud_url.clone())
+                .context("falta la dirección de la nube: usa --cloud-url o cloud_url en el archivo de configuración")?;
+            let store = Arc::new(Store::open(&db_path)?);
+            let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+            rt.block_on(edge_sync::Engine::pair(
+                store.clone(),
+                &url,
+                &code,
+                &name,
+                env!("CARGO_PKG_VERSION"),
+                edge_sync::SyncConfig::default(),
+            ))
+            .map_err(|e| anyhow::anyhow!("no se pudo emparejar: {e}"))?;
+            println!("paired with {url}; invoice numbers and reference data downloaded");
+            Ok(())
+        }
         Cmd::Status => {
             let store = Store::open(&db_path)?;
             let (pending, applied, rejected) = store.read(edge_store::outbox::counts)?;
@@ -139,13 +168,31 @@ async fn run(cfg: Config, db_path: PathBuf) -> Result<()> {
     let store = Arc::new(Store::open(&db_path).context("cannot open the local database")?);
     tracing::info!(db = %db_path.display(), schema = store.schema_version()?, "database ready");
 
-    let state = AppState { store: store.clone(), version: env!("CARGO_PKG_VERSION"), sync: Arc::new(NoSync) };
+    // Sync engine: only when this server was paired with the cloud (iller-edge pair).
+    let handle = edge_sync::SyncHandle::new();
+    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    let engine_task = match store.sync_creds()? {
+        Some(creds) => {
+            handle.update(|s| s.paired = true);
+            let client = edge_sync::CloudClient::new(&creds.cloud_url, Some((creds.edge_id, creds.api_key)))?;
+            let engine = edge_sync::Engine::new(store.clone(), client, handle.clone(), edge_sync::SyncConfig::default());
+            tracing::info!(cloud = %creds.cloud_url, "sync engine started");
+            let stop = stop_rx.clone();
+            Some(tokio::spawn(async move { engine.run(stop).await }))
+        }
+        None => {
+            tracing::warn!("not paired with the cloud: working locally only (run iller-edge pair --code ...)");
+            None
+        }
+    };
+    let sync = Arc::new(SyncAdapter { handle, store: store.clone() });
+
+    let state = AppState { store: store.clone(), version: env!("CARGO_PKG_VERSION"), sync };
     let app = edge_api::router(state);
     let listener = tokio::net::TcpListener::bind(&cfg.listen).await.with_context(|| format!("cannot listen on {}", cfg.listen))?;
     tracing::info!(listen = %cfg.listen, "biller-edge started");
     println!("biller-edge listening on {}", cfg.listen);
 
-    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     let reaper = tokio::spawn(housekeeping(store.clone(), cfg.clone(), stop_rx));
 
     axum::serve(listener, app)
@@ -156,6 +203,9 @@ async fn run(cfg: Config, db_path: PathBuf) -> Result<()> {
         .await?;
     let _ = stop_tx.send(true);
     let _ = reaper.await;
+    if let Some(task) = engine_task {
+        let _ = task.await;
+    }
     tracing::info!("stopped");
     Ok(())
 }
@@ -200,4 +250,29 @@ async fn shutdown_signal() {
     #[cfg(not(unix))]
     let term = std::future::pending::<()>();
     tokio::select! { _ = ctrl_c => {}, _ = term => {} }
+}
+
+/// Connects the sync engine to `/v1/sync/*` and the settings screen.
+struct SyncAdapter {
+    handle: edge_sync::SyncHandle,
+    store: Arc<Store>,
+}
+
+impl SyncInfo for SyncAdapter {
+    fn status(&self) -> serde_json::Value {
+        let mut status = self.handle.to_json();
+        // numbers left per checkout: the screen warns the cashier before they run out
+        if let (Some(o), Ok(blocks)) = (status.as_object_mut(), self.store.block_reports()) {
+            o.insert("blocks".into(), serde_json::json!(blocks));
+        }
+        status
+    }
+
+    fn online(&self) -> bool {
+        self.handle.snapshot().online
+    }
+
+    fn trigger(&self) {
+        self.handle.trigger();
+    }
 }

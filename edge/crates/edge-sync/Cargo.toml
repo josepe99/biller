@@ -8,3 +8,18 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+edge-core = { path = "../edge-core" }
+edge-store = { path = "../edge-store" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+wiremock = "0.6"
+tempfile = "3"
+jsonschema = "0.26"
+proptest.workspace = true

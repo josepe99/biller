@@ -11,6 +11,7 @@ pub mod sales;
 pub mod seed;
 pub mod settings;
 pub mod sync_rows;
+pub mod syncstate;
 pub mod time;
 
 pub use db::Store;

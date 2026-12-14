@@ -13,6 +13,7 @@ test-support = ["edge-api/test-support"]
 [dependencies]
 edge-store = { path = "../edge-store" }
 edge-api = { path = "../edge-api" }
+edge-sync = { path = "../edge-sync" }
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal", "sync"] }
 serde.workspace = true
