@@ -1,0 +1,3 @@
+# Scripts run in Linux/Docker: never convert them to CRLF
+*.sh text eol=lf
+edge/** text eol=lf
