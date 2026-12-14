@@ -85,7 +85,7 @@ export default function CreditNoteManagement({
       );
       refresh();
       setNoteToCancel(null);
-      toast({ title: "Nota de crédito anulada" });
+      toast({ title: "Nota de crédito anulada", description: `Nota ${noteToCancel.creditNoteNumber}` });
       if (updated) {
         const updatedRecord = await getCreditNoteByIdAction(noteToCancel.id);
         if (updatedRecord) {
@@ -95,7 +95,11 @@ export default function CreditNoteManagement({
     } catch (err) {
       console.error(err);
       setError("No se pudo cancelar la nota de crédito.");
-      toast({ variant: "destructive", title: "No se pudo anular la nota de crédito" });
+      toast({
+        variant: "destructive",
+        title: "No se pudo anular la nota de crédito",
+        description: err instanceof Error ? err.message : `Nota ${noteToCancel.creditNoteNumber}`,
+      });
     } finally {
       setIsCancelling(false);
     }

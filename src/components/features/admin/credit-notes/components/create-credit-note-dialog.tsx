@@ -227,7 +227,11 @@ export function CreateCreditNoteDialog({
 
       if (!created) {
         setError("No se pudo crear la nota de crédito.");
-        toast({ variant: "destructive", title: "No se pudo crear la nota de crédito" });
+        toast({
+          variant: "destructive",
+          title: "No se pudo crear la nota de crédito",
+          description: `Factura ${sale.saleNumber}: el servidor no devolvió la nota.`,
+        });
         return;
       }
 
@@ -235,7 +239,10 @@ export function CreateCreditNoteDialog({
       if (createdRecord) {
         onCreated(createdRecord as CreditNoteRecord);
       }
-      toast({ title: "Nota de crédito creada" });
+      toast({
+        title: "Nota de crédito creada",
+        description: `Nota ${created.creditNoteNumber ?? creditNoteNumber} · Factura ${sale.saleNumber}`,
+      });
       onOpenChange(false);
     } catch (err) {
       console.error(err);
