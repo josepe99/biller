@@ -8,6 +8,8 @@ import { defineConfig } from 'vitest/config'
  * Run: `npm test` (everything) · `npm run test:unit` · `npm run test:int`
  */
 export default defineConfig({
+  // tsconfig has `jsx: preserve` (Next compiles it); tests need the automatic React runtime
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
