@@ -116,7 +116,7 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
     () => ({
       businessLogo: businessSetting?.values?.logo || LOGO,
       businessName: businessSetting?.values?.name
-        ? `${businessSetting.values.name} - Biller`
+        ? businessSetting.values.name
         : "Biller",
     }),
     [businessSetting]
