@@ -14,6 +14,7 @@ import { Settings as SettingsIcon, Plus, Edit, Trash2, ArrowLeft, Eye, Save, X }
 import { Settings } from '@prisma/client'
 import { getSettingsAction, createSettingsAction, updateSettingsAction, getSettingsByIdAction } from '@/lib/actions/settingActions'
 import { toast } from '@/hooks/use-toast'
+import { RowsSkeleton } from '@/components/ui/skeleton'
 
 interface SettingsModuleProps {
   onBack: () => void
@@ -198,11 +199,8 @@ export default function SettingsModule({ onBack }: SettingsModuleProps) {
 
   if (loading) {
     return (
-      <CardContent className="flex-grow flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto mb-2"></div>
-          <p className="text-sm text-muted-foreground">Cargando configuraciones...</p>
-        </div>
+      <CardContent className="flex-grow">
+        <RowsSkeleton rows={5} />
       </CardContent>
     )
   }

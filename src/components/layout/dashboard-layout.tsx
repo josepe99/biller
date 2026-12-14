@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Clock } from "@/components/ui/clock";
 import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { LOGO } from "@/settings";
 import Image from "next/image";
@@ -112,6 +113,10 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
   }, [businessSetting, businessSettingLoaded, loadBusinessSetting]);
 
   // Usar useMemo para optimizar los valores que se muestran
+  // Until the business data is known (cache or server) show skeletons, not "Biller" / default logo
+  const businessReady = !!businessSetting || businessSettingLoaded;
+  const { cashRegisterLoaded } = useCashRegister();
+
   const { businessLogo, businessName } = useMemo(
     () => ({
       businessLogo: businessSetting?.values?.logo || LOGO,
@@ -249,21 +254,32 @@ export default function DashboardLayout({ children, initialPermissions }: Dashbo
           {/* Top Bar */}
           <header className="flex min-h-14 items-center justify-between gap-2 border-b bg-white dark:bg-card px-3 py-2 shadow-sm md:min-h-16 md:gap-4 md:px-6">
             <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-              <Image
-                src={businessLogo}
-                alt="POS Icon"
-                width={25}
-                height={25}
-                className="shrink-0"
-                priority
-              />
-              <h1 className="truncate text-base font-semibold text-orange-500 md:text-xl" title={businessName}>
-                {businessName}
-              </h1>
+              {businessReady ? (
+                <>
+                  <Image
+                    src={businessLogo}
+                    alt="POS Icon"
+                    width={25}
+                    height={25}
+                    className="shrink-0"
+                    priority
+                  />
+                  <h1 className="truncate text-base font-semibold text-orange-500 md:text-xl" title={businessName}>
+                    {businessName}
+                  </h1>
+                </>
+              ) : (
+                <>
+                  <Skeleton className="h-[25px] w-[25px] shrink-0 rounded-full" />
+                  <Skeleton className="h-6 w-40 md:h-7 md:w-56" />
+                </>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5 text-gray-600 dark:text-gray-400 sm:gap-2 md:gap-4">
               {/* Only the action: its colour already says the state (orange = open it, red = close it) */}
-              {!cashRegister ? (
+              {!cashRegisterLoaded ? (
+                <Skeleton className="h-9 w-9 sm:w-28" />
+              ) : !cashRegister ? (
                 <>
                   <Button
                     className="bg-orange-500 px-2.5 text-white hover:bg-orange-600 sm:px-3"

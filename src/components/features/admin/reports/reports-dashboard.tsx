@@ -70,6 +70,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const MONTHS = [
   "Enero",
@@ -646,9 +647,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                     </CardHeader>
                     <CardContent className="h-full">
                       {loading && !dailyReport.length ? (
-                        <div className="flex h-72 items-center justify-center">
-                          <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
-                        </div>
+                        <Skeleton className="h-72 w-full" />
                       ) : (
                         <ChartContainer
                           config={{
@@ -1196,9 +1195,7 @@ export function ReportsDashboard({ onBack }: ReportsDashboardProps) {
                   </CardHeader>
                   <CardContent className="h-full">
                     {loading && !dailyReport.length ? (
-                      <div className="flex h-72 items-center justify-center">
-                        <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
-                      </div>
+                      <Skeleton className="h-72 w-full" />
                     ) : (
                       <ChartContainer
                         config={{

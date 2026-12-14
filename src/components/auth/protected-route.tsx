@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/auth/auth-provider'
 import { sessionManager } from '@/lib/utils/session-manager'
+import { Skeleton, RowsSkeleton } from '@/components/ui/skeleton'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -81,8 +82,9 @@ export function ProtectedRoute({
  */
 function LoadingSpinner() {
   return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+    <div className="mx-auto min-h-screen max-w-5xl space-y-4 p-6">
+      <Skeleton className="h-8 w-64" />
+      <RowsSkeleton rows={8} />
     </div>
   )
 }

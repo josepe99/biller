@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Lock } from "lucide-react";
+import { Skeleton, RowsSkeleton } from "@/components/ui/skeleton";
 
 interface SaleDetailWrapperProps {
   children: React.ReactNode;
@@ -34,11 +35,9 @@ export function SaleDetailWrapper({ children, requireUpdate = false }: SaleDetai
     return (
       <div className="max-w-4xl mx-auto mt-8">
         <Card>
-          <CardContent className="flex items-center justify-center p-8">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Verificando permisos...</p>
-            </div>
+          <CardContent className="space-y-4 p-6">
+            <Skeleton className="h-7 w-48" />
+            <RowsSkeleton rows={5} />
           </CardContent>
         </Card>
       </div>

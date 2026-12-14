@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Settings, Eye, Edit } from "lucide-react";
 import { Settings as SettingsType } from "@prisma/client";
 import { TablePagination, useClientPagination } from "@/components/ui/table-pagination";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 interface SettingsTableSectionProps {
   settings: SettingsType[];
@@ -38,10 +39,7 @@ export function SettingsTableSection({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-        <div className="mr-2 h-5 w-5 animate-spin rounded-full border-b-2 border-orange-500" />
-        Cargando configuraciones...
-      </div>
+      <RowsSkeleton rows={4} className="py-2" />
     );
   }
 

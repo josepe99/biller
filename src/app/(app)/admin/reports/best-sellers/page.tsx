@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { SaleStatus } from "@prisma/client";
 import Link from "next/link";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -303,10 +304,7 @@ export default function BestSellersReportPage() {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="ml-2">Cargando datos...</span>
-              </div>
+              <RowsSkeleton rows={6} />
             ) : data.length === 0 ? (
               <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                 No se encontraron datos para los filtros seleccionados

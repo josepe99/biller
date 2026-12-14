@@ -19,6 +19,7 @@ import { toast } from "@/hooks/use-toast";
 import { getSaleStatusLabel } from "@/lib/constants/status-labels";
 import { formatLongDateTime } from "@/lib/utils/date-format";
 import { friendlyActionError } from "@/lib/utils/action-error";
+import { Skeleton, RowsSkeleton } from "@/components/ui/skeleton";
 
 interface Sale {
   id: string;
@@ -150,11 +151,9 @@ export function SaleDetailClient({
   if (isLoading) {
     return (
       <SaleDetailWrapper>
-        <div className="flex h-64 items-center justify-center">
-          <div className="text-center">
-            <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-b-2 border-orange-500" />
-            <p className="text-muted-foreground">Actualizando datos de la factura...</p>
-          </div>
+        <div className="space-y-4 p-3">
+          <Skeleton className="h-9 w-64" />
+          <RowsSkeleton rows={6} />
         </div>
       </SaleDetailWrapper>
     );
