@@ -103,7 +103,7 @@ const mapCustomer: Mapper<Prisma.CustomerGetPayload<object>> = (r) => ({
   id: r.id, name: r.name, email: r.email ?? null, phone: r.phone ?? null, address: r.address ?? null, ruc: r.ruc ?? null,
   deletedAt: isoOrNull(r.deletedAt), updatedAt: iso(r.updatedAt),
 })
-const mapCheckout: Mapper<Prisma.CheckoutGetPayload<object>> = (r) => ({
+export const mapCheckout: Mapper<Prisma.CheckoutGetPayload<object>> = (r) => ({
   id: r.id, name: r.name, description: r.description ?? null, invoicePrefix: r.invoicePrefix, invoiceMiddle: r.invoiceMiddle,
   invoiceSequence: r.invoiceSequence, isPrincipal: r.isPrincipal ?? false, deletedAt: isoOrNull(r.deletedAt), updatedAt: iso(r.updatedAt),
 })
