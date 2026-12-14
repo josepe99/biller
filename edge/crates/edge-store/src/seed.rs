@@ -9,9 +9,8 @@ use rusqlite::params;
 use serde_json::Value;
 
 /// Order matters only for readability: rows reference each other by id without foreign keys.
-const ORDER: [&str; 10] = [
-    "permissions", "roles", "role_permissions", "users", "user_roles", "categories", "products", "customers", "checkouts", "settings",
-];
+const ORDER: [&str; 10] =
+    ["permissions", "roles", "role_permissions", "users", "user_roles", "categories", "products", "customers", "checkouts", "settings"];
 
 impl Store {
     pub fn seed(&self, fixture: &Value) -> AppResult<()> {
@@ -30,7 +29,8 @@ impl Store {
         }
         if let Some(blocks) = obj.get("blocks").and_then(Value::as_array) {
             for b in blocks {
-                let checkout = b.get("checkoutId").and_then(Value::as_str).ok_or_else(|| AppError::new("INVALID_FIXTURE", "blocks.checkoutId"))?;
+                let checkout =
+                    b.get("checkoutId").and_then(Value::as_str).ok_or_else(|| AppError::new("INVALID_FIXTURE", "blocks.checkoutId"))?;
                 let from = b.get("fromSeq").and_then(Value::as_i64).unwrap_or(1);
                 let to = b.get("toSeq").and_then(Value::as_i64).unwrap_or(from);
                 self.add_number_block(checkout, from, to)?;
@@ -48,6 +48,15 @@ impl Store {
                 params![id, checkout_id, from_seq, to_seq, now_iso()],
             )?;
             Ok(id)
+        })
+    }
+}
+#[cfg(feature = "test-support")]
+impl Store {
+    pub fn test_set_product_price(&self, id: &str, price: f64) -> AppResult<()> {
+        self.tx(|tx| {
+            tx.execute("UPDATE products SET price = ?2 WHERE id = ?1", params![id, price])?;
+            Ok(())
         })
     }
 }

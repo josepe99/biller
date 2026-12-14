@@ -57,13 +57,10 @@ fn a_committed_sale_survives_reopening_the_file() {
         s.seed(&fixture()).unwrap();
         s.open_register(CASHIER, CHECKOUT, 0.0, None).unwrap();
         s.draft_add_item(CASHIER, YERBA, 1.0).unwrap();
-        s.draft_charge(
-            CASHIER,
-            &[edge_store::sales::PaymentInput { method: "CASH".into(), amount: 11000.0, voucher_identifier: None }],
-        )
-        .unwrap()
+        s.draft_charge(CASHIER, &[edge_store::sales::PaymentInput { method: "CASH".into(), amount: 11000.0, voucher_identifier: None }])
+            .unwrap()
     };
     let s = Store::open(&path).unwrap();
     assert!(s.sale_view(CASHIER, Some(&number)).unwrap().is_some());
-    assert_eq!(s.read(|c| edge_store::outbox::counts(c)).unwrap().0, 2, "open register + sale are waiting to sync");
+    assert_eq!(s.read(edge_store::outbox::counts).unwrap().0, 2, "open register + sale are waiting to sync");
 }

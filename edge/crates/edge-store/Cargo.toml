@@ -7,6 +7,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Helpers that edit data directly, for the conformance suite. Never in release builds.
+test-support = []
+
 [dependencies]
 edge-core = { path = "../edge-core" }
 serde.workspace = true

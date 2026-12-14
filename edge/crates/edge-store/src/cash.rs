@@ -40,9 +40,8 @@ pub struct CheckoutInfo {
 const REG_COLS: &str = "id, checkout_id, opened_by, closed_by, opened_at, closed_at, status, initial_cash, expected_money, missing_money, opening_notes, closing_notes";
 
 fn map(r: &rusqlite::Row) -> rusqlite::Result<CashRegister> {
-    let json = |i: usize| -> rusqlite::Result<Option<Value>> {
-        Ok(r.get::<_, Option<String>>(i)?.and_then(|s| serde_json::from_str(&s).ok()))
-    };
+    let json =
+        |i: usize| -> rusqlite::Result<Option<Value>> { Ok(r.get::<_, Option<String>>(i)?.and_then(|s| serde_json::from_str(&s).ok())) };
     Ok(CashRegister {
         id: r.get(0)?,
         checkout_id: r.get(1)?,
@@ -230,5 +229,36 @@ impl Store {
             outbox::enqueue(tx, "cashRegister.close", &payload, &now)?;
             Ok(tx.query_row(&format!("SELECT {REG_COLS} FROM cash_registers WHERE id = ?1"), [id], map)?)
         })
+    }
+}
+impl Store {
+    /// Background housekeeping: drops expired sessions and, when the inactivity setting asks for it, logs out idle
+    /// cashiers and closes their open register assuming the count equals the expected money (as the cloud does).
+    /// Returns how many registers were closed.
+    pub fn sweep_inactivity(&self) -> AppResult<usize> {
+        self.purge_expired_sessions()?;
+        let cfg = self.inactivity_config()?;
+        if !cfg.enabled {
+            return Ok(0);
+        }
+        let threshold = crate::time::iso(chrono::Utc::now() - chrono::Duration::minutes(cfg.timeout_minutes));
+        let idle: Vec<(String, String)> = self.read(|c| {
+            let mut stmt = c.prepare(
+                "SELECT r.id, r.opened_by FROM cash_registers r
+                 WHERE r.status = 'OPEN' AND r.deleted_at IS NULL
+                   AND COALESCE((SELECT MAX(s.last_activity_at) FROM sessions s WHERE s.user_id = r.opened_by), r.opened_at) < ?1",
+            )?;
+            let rows = stmt.query_map([&threshold], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })?;
+        let mut closed = 0;
+        for (register, user) in idle {
+            if cfg.auto_close_cash_register {
+                self.close_register(&register, &user, &Map::new(), Some("Cierre automático por inactividad"), true)?;
+                closed += 1;
+            }
+            self.tx(|tx| Ok(tx.execute("DELETE FROM sessions WHERE user_id = ?1", [&user])?))?;
+        }
+        Ok(closed)
     }
 }

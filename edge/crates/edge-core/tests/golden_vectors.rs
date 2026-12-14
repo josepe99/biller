@@ -70,10 +70,7 @@ fn cart_totals_match_typescript() {
             .lines
             .iter()
             .map(|l| {
-                let d = calculate_item_details(
-                    PricedProduct { price: l.price, iva: l.iva, discount: l.discount },
-                    l.quantity,
-                );
+                let d = calculate_item_details(PricedProduct { price: l.price, iva: l.iva, discount: l.discount }, l.quantity);
                 CartLine {
                     iva: l.iva,
                     subtotal: d.subtotal,

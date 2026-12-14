@@ -64,8 +64,6 @@ pub fn list(c: &Connection, status: Option<&str>) -> AppResult<Vec<OutboxRow>> {
 }
 
 pub fn counts(c: &Connection) -> AppResult<(i64, i64, i64)> {
-    let n = |s: &str| -> rusqlite::Result<i64> {
-        c.query_row("SELECT COUNT(*) FROM outbox WHERE status = ?1", [s], |r| r.get(0))
-    };
+    let n = |s: &str| -> rusqlite::Result<i64> { c.query_row("SELECT COUNT(*) FROM outbox WHERE status = ?1", [s], |r| r.get(0)) };
     Ok((n("pending")? + n("inflight")?, n("applied")?, n("rejected")?))
 }

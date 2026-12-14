@@ -1,0 +1,568 @@
+{
+  "info": {
+    "description": "Local server API. Errors are { code, message }; the session travels in the `sessionId` cookie.",
+    "title": "biller-edge",
+    "version": "1"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/v1/auth/authorize-admin": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Check an administrator password for a sensitive operation",
+        "x-auth": "session"
+      }
+    },
+    "/v1/auth/heartbeat": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Record activity and extend the session",
+        "x-auth": "session"
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Log in with email and password; sets the session cookie",
+        "x-auth": "public"
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "End the session",
+        "x-auth": "session"
+      }
+    },
+    "/v1/auth/session": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Current user, permissions and expiry",
+        "x-auth": "session"
+      }
+    },
+    "/v1/cash-registers/active": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "The open cash register of the logged-in user (null when none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/cash-registers/open": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Open a cash register",
+        "x-auth": "cashRegister:create"
+      }
+    },
+    "/v1/cash-registers/{id}/close": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Close a cash register",
+        "x-auth": "cashRegister:update"
+      }
+    },
+    "/v1/checkouts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Checkouts of this server",
+        "x-auth": "session"
+      }
+    },
+    "/v1/customers": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Create a customer on this server (synced later)",
+        "x-auth": "customers:create"
+      }
+    },
+    "/v1/customers/by-ruc/{ruc}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Customer by RUC, with or without check digit (null when none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/customers/suggest": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Customers whose name or RUC contains q",
+        "x-auth": "session"
+      }
+    },
+    "/v1/draft": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "The open cart (null when there is none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/draft/charge": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Charge the cart: assigns the invoice number and queues the sale for the cloud",
+        "x-auth": "session"
+      }
+    },
+    "/v1/draft/customer": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Set or clear the cart customer",
+        "x-auth": "session"
+      }
+    },
+    "/v1/draft/items": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Add a product to the cart",
+        "x-auth": "session"
+      }
+    },
+    "/v1/draft/items/{productId}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Remove a line (needs an admin password)",
+        "x-auth": "session"
+      },
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Change a line quantity (0 removes it and needs an admin password)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Liveness: { ok, version, schema }",
+        "x-auth": "public"
+      }
+    },
+    "/v1/products": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Search products (search, category, stock, page, pageSize)",
+        "x-auth": "products:read"
+      }
+    },
+    "/v1/products/by-barcode/{code}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Product by exact barcode (null when none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/sales": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Sales history (page, pageSize)",
+        "x-auth": "sales:read"
+      }
+    },
+    "/v1/sales/latest": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Latest invoice of the logged-in user with its neighbours (null when none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/sales/{saleNumber}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "One invoice with its neighbours (null when none)",
+        "x-auth": "session"
+      }
+    },
+    "/v1/settings/public": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Business data, inactivity settings and capabilities",
+        "x-auth": "session"
+      }
+    },
+    "/v1/sync/rejected": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Commands the cloud rejected",
+        "x-auth": "session"
+      }
+    },
+    "/v1/sync/run": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Ask the sync engine to run now",
+        "x-auth": "session"
+      }
+    },
+    "/v1/sync/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Business error: { code, message }"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        },
+        "summary": "Sync state: connectivity, pending commands, last sync",
+        "x-auth": "session"
+      }
+    }
+  }
+}

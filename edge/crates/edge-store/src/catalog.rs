@@ -59,7 +59,8 @@ pub struct ProductSearch {
     pub page_size: Option<i64>,
 }
 
-const PRODUCT_SELECT: &str = "SELECT p.id, COALESCE(p.barcode,''), p.name, p.price, p.stock, COALESCE(c.name,''), p.iva, p.discount, p.unity
+const PRODUCT_SELECT: &str =
+    "SELECT p.id, COALESCE(p.barcode,''), p.name, p.price, p.stock, COALESCE(c.name,''), p.iva, p.discount, p.unity
      FROM products p LEFT JOIN categories c ON c.id = p.category_id";
 
 pub(crate) fn map_product(r: &rusqlite::Row) -> rusqlite::Result<Product> {
@@ -115,11 +116,10 @@ impl Store {
         }
         let where_sql = conds.join(" AND ");
         self.read(|c| {
-            let total: i64 = c.query_row(
-                &format!("SELECT COUNT(*) FROM products p WHERE {where_sql}"),
-                rusqlite::params_from_iter(args.iter()),
-                |r| r.get(0),
-            )?;
+            let total: i64 =
+                c.query_row(&format!("SELECT COUNT(*) FROM products p WHERE {where_sql}"), rusqlite::params_from_iter(args.iter()), |r| {
+                    r.get(0)
+                })?;
             let mut stmt = c.prepare(&format!(
                 "{PRODUCT_SELECT} WHERE {where_sql} ORDER BY p.name COLLATE NOCASE, p.id LIMIT {page_size} OFFSET {}",
                 (page - 1) * page_size
@@ -158,7 +158,16 @@ impl Store {
                 "SELECT id, name, email, phone, address, ruc FROM customers
                  WHERE deleted_at IS NULL AND (ruc = ?1 OR ruc LIKE ?2 ESCAPE '\\') ORDER BY (ruc = ?1) DESC LIMIT 1",
                 params![ruc, format!("{}-%", ruc.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))],
-                |r| Ok(CustomerRecord { id: r.get(0)?, name: r.get(1)?, email: r.get(2)?, phone: r.get(3)?, address: r.get(4)?, ruc: r.get(5)? }),
+                |r| {
+                    Ok(CustomerRecord {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        email: r.get(2)?,
+                        phone: r.get(3)?,
+                        address: r.get(4)?,
+                        ruc: r.get(5)?,
+                    })
+                },
             )
             .optional()?)
         })
@@ -166,7 +175,14 @@ impl Store {
 
     /// Creates a customer on this edge and queues `customer.upsert`. A RUC is required: the cloud keeps it unique
     /// and cannot store a second customer without one.
-    pub fn create_customer(&self, name: &str, ruc: &str, email: Option<&str>, phone: Option<&str>, address: Option<&str>) -> AppResult<CustomerRecord> {
+    pub fn create_customer(
+        &self,
+        name: &str,
+        ruc: &str,
+        email: Option<&str>,
+        phone: Option<&str>,
+        address: Option<&str>,
+    ) -> AppResult<CustomerRecord> {
         let (name, ruc) = (name.trim(), ruc.trim());
         if name.is_empty() {
             return Err(AppError::new("INVALID_CUSTOMER", "El nombre del cliente es obligatorio."));
@@ -177,10 +193,8 @@ impl Store {
         let clean = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(String::from);
         let (email, phone, address) = (clean(email), clean(phone), clean(address));
         self.tx(|tx| {
-            let exists: bool = tx
-                .query_row("SELECT 1 FROM customers WHERE ruc = ?1 AND deleted_at IS NULL", [ruc], |_| Ok(()))
-                .optional()?
-                .is_some();
+            let exists: bool =
+                tx.query_row("SELECT 1 FROM customers WHERE ruc = ?1 AND deleted_at IS NULL", [ruc], |_| Ok(())).optional()?.is_some();
             if exists {
                 return Err(AppError::new("CUSTOMER_RUC_EXISTS", "Ya existe un cliente con ese RUC."));
             }

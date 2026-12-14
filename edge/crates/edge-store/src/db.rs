@@ -80,9 +80,8 @@ impl Store {
 
     pub fn schema_version(&self) -> AppResult<u32> {
         self.read(|c| {
-            Ok(c.query_row("SELECT value FROM meta WHERE key = 'schema_version'", [], |r| r.get::<_, String>(0))?
-                .parse()
-                .map_err(|_| AppError::new("INTERNAL", "schema_version"))?)
+            let raw: String = c.query_row("SELECT value FROM meta WHERE key = 'schema_version'", [], |r| r.get(0))?;
+            raw.parse().map_err(|_| AppError::new("INTERNAL", "schema_version"))
         })
     }
 
@@ -111,9 +110,6 @@ pub fn meta_get(c: &Connection, key: &str) -> AppResult<Option<String>> {
 }
 
 pub fn meta_set(c: &Connection, key: &str, value: &str) -> AppResult<()> {
-    c.execute(
-        "INSERT INTO meta(key, value) VALUES(?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        [key, value],
-    )?;
+    c.execute("INSERT INTO meta(key, value) VALUES(?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])?;
     Ok(())
 }

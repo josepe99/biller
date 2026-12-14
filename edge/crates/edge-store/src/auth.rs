@@ -79,9 +79,7 @@ impl Store {
             return Err(invalid());
         };
         let locked_until: Option<String> = self.read(|c| {
-            Ok(c.query_row("SELECT locked_until FROM login_attempts WHERE user_id = ?1", [&user.id], |r| r.get(0))
-                .optional()?
-                .flatten())
+            Ok(c.query_row("SELECT locked_until FROM login_attempts WHERE user_id = ?1", [&user.id], |r| r.get(0)).optional()?.flatten())
         })?;
         if locked_until.is_some_and(|t| t > now_iso()) {
             return Err(AppError::new("ACCOUNT_LOCKED", "Cuenta bloqueada por intentos fallidos. Intenta de nuevo en unos minutos."));
@@ -174,12 +172,7 @@ impl Store {
 
     /// Sessions whose user was deleted or whose password changed are dropped (called after a pull).
     pub fn drop_orphan_sessions(&self) -> AppResult<usize> {
-        self.tx(|tx| {
-            Ok(tx.execute(
-                "DELETE FROM sessions WHERE user_id NOT IN (SELECT id FROM users WHERE deleted_at IS NULL)",
-                [],
-            )?)
-        })
+        self.tx(|tx| Ok(tx.execute("DELETE FROM sessions WHERE user_id NOT IN (SELECT id FROM users WHERE deleted_at IS NULL)", [])?))
     }
 
     /// The password of ANY active admin authorizes the operation. Returns the authorizing admin's id.

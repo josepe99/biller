@@ -122,10 +122,15 @@ mod catalog {
         let s = seeded();
         assert_eq!(s.product_by_barcode("7799123456789").unwrap().unwrap().name, "Yerba Mate 500g");
         assert!(s.product_by_barcode("0000").unwrap().is_none());
-        let page = s.search_products(&ProductSearch { search: Some("a".into()), page: Some(1), page_size: Some(2), ..Default::default() }).unwrap();
+        let page = s
+            .search_products(&ProductSearch { search: Some("a".into()), page: Some(1), page_size: Some(2), ..Default::default() })
+            .unwrap();
         assert_eq!((page.items.len(), page.page, page.page_size), (2, 1, 2));
         assert!(page.total_count >= 3 && page.total_pages >= 2);
-        assert_eq!(s.search_products(&ProductSearch { search: Some("no-existe-xyz".into()), ..Default::default() }).unwrap().total_count, 0);
+        assert_eq!(
+            s.search_products(&ProductSearch { search: Some("no-existe-xyz".into()), ..Default::default() }).unwrap().total_count,
+            0
+        );
     }
 
     #[test]
@@ -138,10 +143,18 @@ mod catalog {
     #[test]
     fn deleted_products_disappear() {
         let s = seeded();
-        s.apply_page("products", &[json!({ "id": YERBA, "name": "Yerba", "price": 1, "iva": 10, "barcode": "7799123456789",
-            "deletedAt": "2026-02-01T00:00:00.000Z", "updatedAt": "2026-02-01T00:00:00.000Z" })]).unwrap();
+        s.apply_page(
+            "products",
+            &[json!({ "id": YERBA, "name": "Yerba", "price": 1, "iva": 10, "barcode": "7799123456789",
+            "deletedAt": "2026-02-01T00:00:00.000Z", "updatedAt": "2026-02-01T00:00:00.000Z" })],
+        )
+        .unwrap();
         assert!(s.product_by_barcode("7799123456789").unwrap().is_none());
-        s.apply_page("tombstones", &[json!({ "id": "t1", "entity": "products", "entityId": ACEITE, "deletedAt": "2026-02-02T00:00:00.000Z" })]).unwrap();
+        s.apply_page(
+            "tombstones",
+            &[json!({ "id": "t1", "entity": "products", "entityId": ACEITE, "deletedAt": "2026-02-02T00:00:00.000Z" })],
+        )
+        .unwrap();
         assert!(s.product(ACEITE).unwrap().is_none());
     }
 
@@ -200,10 +213,14 @@ mod cash {
         let s = seeded();
         let reg = s.open_register(CASHIER, CHECKOUT, 5000.0, None).unwrap();
         s.draft_add_item(CASHIER, YERBA, 1.0).unwrap();
-        s.draft_charge(CASHIER, &[
-            PaymentInput { method: "CASH".into(), amount: 8000.0, voucher_identifier: None },
-            PaymentInput { method: "CREDIT_CARD".into(), amount: 3000.0, voucher_identifier: Some("V1".into()) },
-        ]).unwrap();
+        s.draft_charge(
+            CASHIER,
+            &[
+                PaymentInput { method: "CASH".into(), amount: 8000.0, voucher_identifier: None },
+                PaymentInput { method: "CREDIT_CARD".into(), amount: 3000.0, voucher_identifier: Some("V1".into()) },
+            ],
+        )
+        .unwrap();
 
         let mut counted = Map::new();
         counted.insert("cash".into(), json!(12000.0)); // expected 5000 + 8000 = 13000 -> 1000 missing
@@ -273,7 +290,8 @@ mod cart {
         assert_eq!(s.draft_remove_item(CASHIER, YERBA, "admin123").unwrap().items.len(), 1);
 
         s.draft_charge(CASHIER, &cash(10500.0)).unwrap();
-        let cmd = s.read(|c| edge_store::outbox::list(c, Some("pending"))).unwrap().into_iter().find(|r| r.kind == "sale.complete").unwrap();
+        let cmd =
+            s.read(|c| edge_store::outbox::list(c, Some("pending"))).unwrap().into_iter().find(|r| r.kind == "sale.complete").unwrap();
         let items = cmd.payload["items"].as_array().unwrap();
         assert_eq!(items.len(), 2, "the removed line travels for the audit trail");
         let removed = items.iter().find(|i| i["removed"] == true).unwrap();
@@ -310,10 +328,15 @@ mod charging {
         s.draft_add_item(CASHIER, GALLETITAS, 1.0).unwrap(); // 10500 iva5
         s.draft_add_item(CASHIER, ACEITE, 3.0).unwrap(); // 27000 iva10 (list 30000, 10 % off)
         s.draft_set_customer(CASHIER, Some("bb0000000000000000000001")).unwrap();
-        let number = s.draft_charge(CASHIER, &[
-            PaymentInput { method: "CASH".into(), amount: 60000.0, voucher_identifier: Some("ignored".into()) },
-            PaymentInput { method: "CREDIT_CARD".into(), amount: 0.0, voucher_identifier: Some("V-123".into()) },
-        ]).unwrap();
+        let number = s
+            .draft_charge(
+                CASHIER,
+                &[
+                    PaymentInput { method: "CASH".into(), amount: 60000.0, voucher_identifier: Some("ignored".into()) },
+                    PaymentInput { method: "CREDIT_CARD".into(), amount: 0.0, voucher_identifier: Some("V-123".into()) },
+                ],
+            )
+            .unwrap();
         assert_eq!(number, "001-001-0000001");
         assert!(s.draft_get(CASHIER).unwrap().is_none(), "the cart is closed");
 
@@ -323,15 +346,25 @@ mod charging {
         assert!((v.tax - tax).abs() < 1e-6 && (v.subtotal - (59500.0 - tax)).abs() < 1e-6);
         assert_eq!((v.customer_name.as_deref(), v.customer_ruc.as_deref()), (Some("Zulma Quintana"), Some("8877665-4")));
         let oil = v.items.iter().find(|i| i.name == "Aceite 1L").unwrap();
-        assert_eq!((oil.quantity, oil.unit_price_with_iva, oil.price, oil.discount_percent, oil.iva_type.as_str()), (3, 9000.0, 10000.0, 10.0, "IVA 10%"));
+        assert_eq!(
+            (oil.quantity, oil.unit_price_with_iva, oil.price, oil.discount_percent, oil.iva_type.as_str()),
+            (3, 9000.0, 10000.0, 10.0, "IVA 10%")
+        );
 
-        let tx: Vec<(String, Option<String>)> = s.read(|c| {
-            let mut st = c.prepare("SELECT payment_method, voucher_identifier FROM transactions ORDER BY payment_method").unwrap();
-            Ok(st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap())
-        }).unwrap();
-        assert_eq!(tx, vec![("CASH".to_string(), None), ("CREDIT_CARD".to_string(), Some("V-123".to_string()))], "voucher only on non-cash");
+        let tx: Vec<(String, Option<String>)> = s
+            .read(|c| {
+                let mut st = c.prepare("SELECT payment_method, voucher_identifier FROM transactions ORDER BY payment_method").unwrap();
+                Ok(st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap())
+            })
+            .unwrap();
+        assert_eq!(
+            tx,
+            vec![("CASH".to_string(), None), ("CREDIT_CARD".to_string(), Some("V-123".to_string()))],
+            "voucher only on non-cash"
+        );
 
-        let cmd = s.read(|c| edge_store::outbox::list(c, Some("pending"))).unwrap().into_iter().find(|r| r.kind == "sale.complete").unwrap();
+        let cmd =
+            s.read(|c| edge_store::outbox::list(c, Some("pending"))).unwrap().into_iter().find(|r| r.kind == "sale.complete").unwrap();
         assert_eq!(cmd.payload["saleNumber"], number.as_str());
         assert_eq!(cmd.payload["customerRef"], json!({ "cloudId": "bb0000000000000000000001" }));
         assert!(cmd.payload["cashRegisterRef"]["clientId"].is_string());
@@ -352,8 +385,12 @@ mod charging {
     fn charges_the_frozen_price_not_todays() {
         let s = with_register();
         s.draft_add_item(CASHIER, YERBA, 2.0).unwrap();
-        s.apply_page("products", &[json!({ "id": YERBA, "name": "Yerba Mate 500g", "price": 99999, "iva": 10, "barcode": "7799123456789",
-            "stock": 50, "updatedAt": "2026-03-01T00:00:00.000Z" })]).unwrap();
+        s.apply_page(
+            "products",
+            &[json!({ "id": YERBA, "name": "Yerba Mate 500g", "price": 99999, "iva": 10, "barcode": "7799123456789",
+            "stock": 50, "updatedAt": "2026-03-01T00:00:00.000Z" })],
+        )
+        .unwrap();
         let n = s.draft_charge(CASHIER, &cash(22000.0)).unwrap();
         assert_eq!(s.sale_view(CASHIER, Some(&n)).unwrap().unwrap().total, 22000.0);
     }
@@ -415,18 +452,23 @@ mod charging {
         let s = with_register();
         s.draft_add_item(CASHIER, YERBA, 1.0).unwrap();
         s.tx(|tx| {
-            tx.execute_batch("CREATE TRIGGER boom BEFORE INSERT ON outbox WHEN NEW.type = 'sale.complete' BEGIN SELECT RAISE(ABORT, 'disk full'); END;")?;
+            tx.execute_batch(
+                "CREATE TRIGGER boom BEFORE INSERT ON outbox WHEN NEW.type = 'sale.complete' BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+            )?;
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(s.draft_charge(CASHIER, &cash(11000.0)).unwrap_err().code, "DB_ERROR");
 
-        let (sales, txs, next): (i64, i64, i64) = s.read(|c| {
-            Ok((
-                c.query_row("SELECT COUNT(*) FROM sales WHERE status <> 'DRAFT'", [], |r| r.get(0)).unwrap(),
-                c.query_row("SELECT COUNT(*) FROM transactions", [], |r| r.get(0)).unwrap(),
-                c.query_row("SELECT next_seq FROM number_blocks", [], |r| r.get(0)).unwrap(),
-            ))
-        }).unwrap();
+        let (sales, txs, next): (i64, i64, i64) = s
+            .read(|c| {
+                Ok((
+                    c.query_row("SELECT COUNT(*) FROM sales WHERE status <> 'DRAFT'", [], |r| r.get(0)).unwrap(),
+                    c.query_row("SELECT COUNT(*) FROM transactions", [], |r| r.get(0)).unwrap(),
+                    c.query_row("SELECT next_seq FROM number_blocks", [], |r| r.get(0)).unwrap(),
+                ))
+            })
+            .unwrap();
         assert_eq!((sales, txs, next), (0, 0, 1), "nothing half-done");
         assert_eq!(s.draft_get(CASHIER).unwrap().unwrap().items.len(), 1);
 
@@ -487,8 +529,53 @@ fn undelivered_local_changes_are_not_overwritten_by_a_pull() {
     let s = seeded();
     let c = s.create_customer("Local", "4444444-4", None, None, None).unwrap();
     // the cloud sends a row with the same RUC while the local one is still dirty: the edge keeps its version
-    let applied = s.apply_page("customers", &[json!({ "id": "bb0000000000000000000009", "name": "Nube", "ruc": "4444444-4", "updatedAt": "2026-05-01T00:00:00.000Z" })]).unwrap();
+    let applied = s
+        .apply_page(
+            "customers",
+            &[json!({ "id": "bb0000000000000000000009", "name": "Nube", "ruc": "4444444-4", "updatedAt": "2026-05-01T00:00:00.000Z" })],
+        )
+        .unwrap();
     assert_eq!(applied, 0);
     assert_eq!(s.customer_by_ruc("4444444-4").unwrap().unwrap().name, "Local");
     assert_eq!(s.customer_by_ruc("4444444-4").unwrap().unwrap().id, c.id);
+}
+mod inactivity {
+    use super::*;
+
+    fn age_session(s: &Store, minutes: i64) {
+        let old = edge_store::time::iso(chrono::Utc::now() - chrono::Duration::minutes(minutes));
+        s.tx(|tx| Ok(tx.execute("UPDATE sessions SET last_activity_at = ?1", [old])?)).unwrap();
+    }
+
+    #[test]
+    fn closes_the_register_of_an_idle_cashier_with_an_exact_count_and_logs_them_out() {
+        let s = seeded();
+        let token = s.login("cajero@pos.com", "caja123", None, None).unwrap().id;
+        let reg = s.open_register(CASHIER, CHECKOUT, 1000.0, None).unwrap();
+        assert_eq!(s.sweep_inactivity().unwrap(), 0, "active: nothing happens");
+
+        age_session(&s, 31); // timeout of the fixture: 30 minutes
+        assert_eq!(s.sweep_inactivity().unwrap(), 1);
+        let closed = s.register_by_id(&reg.id).unwrap().unwrap();
+        assert_eq!(closed.status, "CLOSED");
+        assert_eq!(closed.missing_money.unwrap(), json!({ "cash": 0.0 }));
+        assert_eq!(s.session(&token).unwrap_err().code, "SESSION_EXPIRED");
+        let last = s.read(|c| edge_store::outbox::list(c, None)).unwrap().pop().unwrap();
+        assert_eq!((last.kind.as_str(), last.payload["assumeExactCount"].clone()), ("cashRegister.close", json!(true)));
+    }
+
+    #[test]
+    fn does_nothing_when_disabled() {
+        let s = seeded();
+        s.apply_page(
+            "settings",
+            &[json!({ "id": "x", "name": "inactivity_setting", "values": { "enabled": false }, "updatedAt": "2026-06-01T00:00:00.000Z" })],
+        )
+        .unwrap();
+        s.login("cajero@pos.com", "caja123", None, None).unwrap();
+        s.open_register(CASHIER, CHECKOUT, 0.0, None).unwrap();
+        age_session(&s, 600);
+        assert_eq!(s.sweep_inactivity().unwrap(), 0);
+        assert_eq!(s.active_register(CASHIER).unwrap().unwrap().status, "OPEN");
+    }
 }

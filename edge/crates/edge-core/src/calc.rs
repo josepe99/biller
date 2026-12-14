@@ -56,11 +56,7 @@ pub fn calculate_item_details(product: PricedProduct, quantity: f64) -> LineDeta
     let rate = iva_rate(product.iva);
     let discount_percent = clamp_discount(product.discount);
     let list_price = product.price;
-    let unit_price_with_iva = if discount_percent > 0.0 {
-        js_round(list_price * (1.0 - discount_percent / 100.0))
-    } else {
-        list_price
-    };
+    let unit_price_with_iva = if discount_percent > 0.0 { js_round(list_price * (1.0 - discount_percent / 100.0)) } else { list_price };
     let unit_price_without_iva = unit_price_with_iva / (1.0 + rate);
     let unit_iva_amount = unit_price_with_iva - unit_price_without_iva;
     LineDetails {
@@ -101,16 +97,8 @@ pub struct CartTotals {
 
 pub fn calculate_cart_totals(cart: &[CartLine]) -> CartTotals {
     let subtotal_without_iva: f64 = cart.iter().map(|i| i.subtotal).fold(0.0, |a, b| a + b);
-    let iva5: f64 = cart
-        .iter()
-        .filter(|i| i.iva == 5.0)
-        .map(|i| i.line_total_with_iva / 21.0)
-        .fold(0.0, |a, b| a + b);
-    let iva10: f64 = cart
-        .iter()
-        .filter(|i| i.iva == 10.0)
-        .map(|i| i.line_total_with_iva / 11.0)
-        .fold(0.0, |a, b| a + b);
+    let iva5: f64 = cart.iter().filter(|i| i.iva == 5.0).map(|i| i.line_total_with_iva / 21.0).fold(0.0, |a, b| a + b);
+    let iva10: f64 = cart.iter().filter(|i| i.iva == 10.0).map(|i| i.line_total_with_iva / 11.0).fold(0.0, |a, b| a + b);
     let total: f64 = cart.iter().map(|i| i.line_total_with_iva).fold(0.0, |a, b| a + b);
     let discount_total: f64 = cart.iter().map(|i| i.line_discount_amount).fold(0.0, |a, b| a + b);
     CartTotals {

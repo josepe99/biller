@@ -14,9 +14,7 @@ impl Store {
     /// Inactivity configuration (same defaults and clamps as `normalizeInactivityConfig` in the cloud).
     pub fn inactivity_config(&self) -> AppResult<InactivityConfig> {
         let v = self.setting("inactivity_setting")?.unwrap_or(Value::Null);
-        let num = |k: &str, min: f64, max: f64, d: f64| {
-            v.get(k).and_then(Value::as_f64).map_or(d, |n| n.round().clamp(min, max))
-        };
+        let num = |k: &str, min: f64, max: f64, d: f64| v.get(k).and_then(Value::as_f64).map_or(d, |n| n.round().clamp(min, max));
         let flag = |k: &str, d: bool| v.get(k).and_then(Value::as_bool).unwrap_or(d);
         Ok(InactivityConfig {
             enabled: flag("enabled", true),

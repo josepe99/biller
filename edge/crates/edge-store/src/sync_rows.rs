@@ -90,7 +90,15 @@ fn apply_row(c: &Connection, entity: &str, v: &Value) -> AppResult<bool> {
                 "INSERT INTO permissions(id, name, description, resource, action, deleted_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, resource=excluded.resource,
                    action=excluded.action, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at",
-                params![req(entity, v, "id")?, req(entity, v, "name")?, s(v, "description"), req(entity, v, "resource")?, req(entity, v, "action")?, deleted, updated],
+                params![
+                    req(entity, v, "id")?,
+                    req(entity, v, "name")?,
+                    s(v, "description"),
+                    req(entity, v, "resource")?,
+                    req(entity, v, "action")?,
+                    deleted,
+                    updated
+                ],
             )?;
         }
         "role_permissions" => {
@@ -200,14 +208,22 @@ fn apply_register(c: &Connection, v: &Value, updated: &str, deleted: Option<Stri
         )
         .optional()?;
     let values = params![
-        s(v, "closedById"), s(v, "closedAt"), req(e, v, "status")?, n(v, "initialCash").unwrap_or(0.0),
-        json_text(v, "expectedMoney"), json_text(v, "missingMoney"), s(v, "openingNotes"), s(v, "closingNotes"), deleted, updated
+        s(v, "closedById"),
+        s(v, "closedAt"),
+        req(e, v, "status")?,
+        n(v, "initialCash").unwrap_or(0.0),
+        json_text(v, "expectedMoney"),
+        json_text(v, "missingMoney"),
+        s(v, "openingNotes"),
+        s(v, "closingNotes"),
+        deleted,
+        updated
     ];
     match local {
         Some((_, 1)) => Ok(false),
         Some((local_id, _)) => {
             let mut p: Vec<&dyn rusqlite::ToSql> = vec![&local_id, &id];
-            p.extend(values.iter().map(|x| *x));
+            p.extend(values.iter().copied());
             c.execute(
                 "UPDATE cash_registers SET cloud_id = ?2, closed_by = ?3, closed_at = ?4, status = ?5, initial_cash = ?6, expected_money = ?7,
                    missing_money = ?8, opening_notes = ?9, closing_notes = ?10, deleted_at = ?11, updated_at = ?12 WHERE id = ?1",
@@ -217,7 +233,7 @@ fn apply_register(c: &Connection, v: &Value, updated: &str, deleted: Option<Stri
         }
         None => {
             let mut p: Vec<&dyn rusqlite::ToSql> = vec![&id, &checkout, &opened_by, &opened_at];
-            p.extend(values.iter().map(|x| *x));
+            p.extend(values.iter().copied());
             c.execute(
                 "INSERT INTO cash_registers(id, cloud_id, checkout_id, opened_by, opened_at, closed_by, closed_at, status, initial_cash,
                    expected_money, missing_money, opening_notes, closing_notes, dirty, deleted_at, updated_at)

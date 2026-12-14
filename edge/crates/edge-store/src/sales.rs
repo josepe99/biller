@@ -14,9 +14,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-pub const PAYMENT_METHODS: [&str; 10] = [
-    "CASH", "DEBIT_CARD", "CREDIT_CARD", "TIGO_MONEY", "PERSONAL_PAY", "BANK_TRANSFER", "QR_PAYMENT", "CRYPTO", "CHEQUE", "OTHER",
-];
+pub const PAYMENT_METHODS: [&str; 10] =
+    ["CASH", "DEBIT_CARD", "CREDIT_CARD", "TIGO_MONEY", "PERSONAL_PAY", "BANK_TRANSFER", "QR_PAYMENT", "CRYPTO", "CHEQUE", "OTHER"];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct DraftCustomer {
@@ -96,6 +95,9 @@ pub struct SaleSummary {
     pub total: f64,
 }
 
+/// (id, cloud id, client id) of the customer of a sale.
+type CustomerRefRow = (String, Option<String>, Option<String>);
+
 struct Ctx {
     register_id: String,
     checkout_id: String,
@@ -111,11 +113,9 @@ fn context(c: &Connection, user_id: &str) -> AppResult<Ctx> {
 }
 
 fn draft_id(c: &Connection, user_id: &str, checkout_id: &str) -> AppResult<Option<String>> {
-    Ok(c.query_row(
-        "SELECT id FROM sales WHERE user_id = ?1 AND checkout_id = ?2 AND status = 'DRAFT'",
-        [user_id, checkout_id],
-        |r| r.get(0),
-    )
+    Ok(c.query_row("SELECT id FROM sales WHERE user_id = ?1 AND checkout_id = ?2 AND status = 'DRAFT'", [user_id, checkout_id], |r| {
+        r.get(0)
+    })
     .optional()?)
 }
 
@@ -283,10 +283,8 @@ impl Store {
         self.tx(|tx| {
             let ctx = context(tx, user_id)?;
             if let Some(cid) = customer_id {
-                let ok = tx
-                    .query_row("SELECT 1 FROM customers WHERE id = ?1 AND deleted_at IS NULL", [cid], |_| Ok(()))
-                    .optional()?
-                    .is_some();
+                let ok =
+                    tx.query_row("SELECT 1 FROM customers WHERE id = ?1 AND deleted_at IS NULL", [cid], |_| Ok(())).optional()?.is_some();
                 if !ok {
                     return Err(AppError::new("CUSTOMER_NOT_FOUND", "El cliente no existe."));
                 }
@@ -395,7 +393,7 @@ impl Store {
             }
 
             // command for the cloud, in the same transaction
-            let (client_id, customer): (String, Option<(String, Option<String>, Option<String>)>) = (
+            let (client_id, customer): (String, Option<CustomerRefRow>) = (
                 tx.query_row("SELECT client_id FROM sales WHERE id = ?1", [&sale_id], |r| r.get(0))?,
                 tx.query_row(
                     "SELECT cu.id, cu.cloud_id, cu.client_id FROM sales s JOIN customers cu ON cu.id = s.customer_id WHERE s.id = ?1",
