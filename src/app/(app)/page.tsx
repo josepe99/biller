@@ -1,4 +1,5 @@
 import { BillingWorkspace } from '@/components/features/billing/BillingWorkspace'
+import { CloudPosApiProvider } from '@/components/features/billing/cloud-pos-api-provider'
 import { loadBillingInitialData } from '@/lib/services/billing-page.service'
 
 /**
@@ -13,5 +14,9 @@ export default async function HomePage({
 }) {
   const { sale } = await searchParams
   const initial = await loadBillingInitialData(Array.isArray(sale) ? sale[0] : sale)
-  return <BillingWorkspace initial={initial} />
+  return (
+    <CloudPosApiProvider>
+      <BillingWorkspace initial={initial} />
+    </CloudPosApiProvider>
+  )
 }

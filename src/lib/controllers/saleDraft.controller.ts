@@ -11,19 +11,10 @@ import { authorizeWithAdminPassword } from '@/lib/services/admin-authorization.s
 import { calculateItemDetails } from '@/lib/utils/cart-calculations'
 import { generateInvoiceNumber } from '@/lib/utils/invoice-generator'
 import type { Product } from '@/lib/types'
+import { computeSaleTotals, type DraftPayment, type DraftView } from '@biller/pos-core'
 
-/** What the POS needs to rebuild its cart after a reload. */
-export interface DraftView {
-  id: string
-  customer: { id: string; name: string; ruc: string | null; email: string | null } | null
-  items: { productId: string; quantity: number; product: Product }[]
-}
-
-export interface DraftPayment {
-  method: string
-  amount: number
-  voucherIdentifier?: string
-}
+// What the POS needs to rebuild its cart after a reload (defined in pos-core, shared with the edge).
+export type { DraftView, DraftPayment }
 
 interface DraftContext {
   userId: string
@@ -166,15 +157,16 @@ export class SaleDraftController {
         // generateInvoiceNumber prints `sequence + 1`; usedSequence is the number just taken.
         generateInvoiceNumber({ prefix: invoicePrefix, middle: invoiceMiddle, sequence: usedSequence - 1 }),
       // Totals from the prices stored on each line (scan time), not today's product prices
-      computeTotals: (items) => {
-        let total = 0, tax = 0, discount = 0
-        for (const i of items) {
-          total += i.total
-          tax += i.total / (i.product.iva === 5 ? 21 : 11)
-          discount += ((i.listPrice ?? i.unitPrice) - i.unitPrice) * i.quantity
-        }
-        return { total, subtotal: total - tax, tax, discount }
-      },
+      computeTotals: (items) =>
+        computeSaleTotals(
+          items.map((i) => ({
+            total: i.total,
+            iva: i.product.iva,
+            unitPrice: i.unitPrice,
+            listPrice: i.listPrice,
+            quantity: i.quantity,
+          }))
+        ),
       payments: payments.map((p) => ({
         paymentMethod: p.method as PaymentMethod,
         movement: 'INCOME',

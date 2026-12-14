@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { setSaleDraftCustomerAction } from '@/lib/actions/saleDraftActions'
+import { usePosApi } from '@biller/pos-core/react'
 import { toast } from '@/hooks/use-toast'
 
 /**
@@ -18,6 +18,7 @@ export function useDraftCustomerSync({
   cartIsEmpty: boolean
   initialCustomerId: string | null
 }) {
+  const api = usePosApi()
   const savedCustomerId = useRef<string | null>(initialCustomerId)
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function useDraftCustomerSync({
     if (customerId === savedCustomerId.current) return
     if (!customerId && cartIsEmpty) return
     savedCustomerId.current = customerId
-    setSaleDraftCustomerAction(customerId).then((res) => {
+    api.draft.setCustomer(customerId).then((res) => {
       if (!res.ok) toast({ title: 'No se pudo guardar el cliente', description: res.message, variant: 'destructive' })
     })
   }, [customerId, enabled]) // eslint-disable-line react-hooks/exhaustive-deps

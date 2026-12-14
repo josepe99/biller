@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getSaleViewAction, type SaleView } from '@/lib/actions/saleActions'
+import type { SaleView } from '@biller/pos-core'
+import { usePosApi } from '@biller/pos-core/react'
 import { toast } from '@/hooks/use-toast'
 
 /**
@@ -8,6 +9,7 @@ import { toast } from '@/hooks/use-toast'
  * already loaded from the server (`initialViewing`); browsing keeps `?sale=` in the URL.
  */
 export function useInvoiceBrowser(initialViewing: SaleView | null) {
+  const api = usePosApi()
   const [viewing, setViewing] = useState<SaleView | null>(initialViewing)
   const [navLoading, setNavLoading] = useState(false)
   const [noMoreBefore, setNoMoreBefore] = useState(false)
@@ -15,7 +17,7 @@ export function useInvoiceBrowser(initialViewing: SaleView | null) {
   const loadSaleView = async (saleNumber?: string | null) => {
     setNavLoading(true)
     try {
-      const view = await getSaleViewAction(saleNumber)
+      const view = await api.sales.view(saleNumber)
       if (view) {
         setViewing(view)
         setNoMoreBefore(false)

@@ -5,8 +5,9 @@ import { Input } from '@/components/ui/input';
 import { AlertTriangle, CheckCircle2, Loader2, Mail, Plus, Printer, Receipt, User, X } from 'lucide-react';
 import { GsIcon } from '@/components/ui/gs-icon';
 import { getPaymentMethodLabel } from '@/lib/constants/payment-methods';
-import { chargeWithPosAction, getPosPublicConfigAction } from '@/lib/actions/pos';
-import { POS_METHODS, type PosPublicConfig } from '@/lib/constants/pos';
+import { usePosApi } from '@biller/pos-core/react';
+import type { PosTerminalPublicConfig } from '@biller/pos-core';
+import { POS_METHODS } from '@/lib/constants/pos';
 import { useInvoiceEmailConfigured } from '@/hooks/billing/useInvoiceEmail';
 
 type LineStatus = { state: 'waiting' | 'approved' | 'declined' | 'error' | 'manual'; message?: string };
@@ -62,6 +63,7 @@ export function PaymentMethodsDialog({
   cashRegisterOpen,
   customer,
 }: PaymentMethodsDialogProps) {
+  const api = usePosApi();
   const [payments, setPayments] = useState<Payment[]>([
     { method: 'CASH', amount: total }
   ]);
@@ -70,7 +72,7 @@ export function PaymentMethodsDialog({
   const willEmail = emailConfigured && !!customer?.email;
 
   // POS terminal config (no keys): which methods are charged automatically
-  const [pos, setPos] = useState<PosPublicConfig | null>(null);
+  const [pos, setPos] = useState<PosTerminalPublicConfig | null>(null);
   const [statuses, setStatuses] = useState<Record<number, LineStatus>>({});
   const [charging, setCharging] = useState(false);
 
@@ -80,7 +82,7 @@ export function PaymentMethodsDialog({
       setPayments([{ method: 'CASH', amount: total }]);
       setStatuses({});
       setCharging(false);
-      getPosPublicConfigAction().then(setPos).catch(() => setPos(null));
+      api.settings.posTerminal().then(setPos).catch(() => setPos(null));
     }
   }, [open, total]);
 
@@ -142,7 +144,7 @@ export function PaymentMethodsDialog({
       if (!usesTerminal(p.method) || status?.state === 'approved' || status?.state === 'manual') continue;
 
       setStatus(i, { state: 'waiting' });
-      const result = await chargeWithPosAction({
+      const result = await api.settings.chargeWithTerminal({
         method: p.method,
         amount: p.amount,
         invoiceNumber: currentInvoiceNumber,

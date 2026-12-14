@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { chargeSaleDraftAction } from "@/lib/actions/saleDraftActions";
+import { usePosApi } from "@biller/pos-core/react";
 import { toast } from "@/hooks/use-toast";
 
 export function usePaymentManager({
@@ -10,6 +10,7 @@ export function usePaymentManager({
   resetCustomer,
   flushCart,
 }: any) {
+  const api = usePosApi();
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 
@@ -23,7 +24,7 @@ export function usePaymentManager({
     if (!user || !checkout) return;
     // Every scanned product must be saved before charging, or the invoice could miss it
     await flushCart?.();
-    const res = await chargeSaleDraftAction(payments);
+    const res = await api.draft.charge(payments);
     if (!res.ok) {
       toast({ title: "No se pudo cobrar", description: res.message, variant: "destructive" });
       return;

@@ -1,5 +1,5 @@
 import CustomerForm from '@/components/features/admin/customer-form';
-import { suggestCustomersAction } from '@/lib/actions/customerActions';
+import { usePosApi } from '@biller/pos-core/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import React from 'react';
@@ -76,6 +76,7 @@ export function SelectedCustomer({
 }
 
 export function CustomerInfo({ customerRuc, customerInfo, handleCustomerRucChange }: CustomerInfoProps) {
+  const api = usePosApi();
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const focusAfterClear = React.useRef(false);
@@ -104,7 +105,7 @@ export function CustomerInfo({ customerRuc, customerInfo, handleCustomerRucChang
     setLoadingSuggestions(true);
     const current = ++requestId.current;
     const timer = setTimeout(async () => {
-      const results = (await suggestCustomersAction(term)) as Suggestion[];
+      const results = (await api.catalog.suggestCustomers(term)) as Suggestion[];
       if (current !== requestId.current) return; // a newer search superseded this one
       setSuggestions(results);
       setActiveIndex(-1);

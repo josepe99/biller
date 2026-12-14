@@ -1,5 +1,5 @@
 import type { DraftView } from '@/lib/controllers/saleDraft.controller'
-import type { SaleView } from '@/lib/actions/saleActions'
+import type { SaleView } from '@biller/pos-core'
 
 /** Checkout fields the POS needs (invoice number preview). */
 export interface BillingCheckout {

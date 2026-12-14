@@ -17,7 +17,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 // import { sampleProducts } from '@/lib/data/sample-data'
-import { getProductsPageAction } from '@/lib/actions/productActions'
+import { usePosApi } from '@biller/pos-core/react'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { useState, useEffect, useRef } from 'react'
@@ -41,6 +41,7 @@ export default function ProductSearchModal({
   onProductSelect, 
   initialSearchTerm = '' 
 }: ProductSearchModalProps) {
+  const api = usePosApi()
   const [modalSearchTerm, setModalSearchTerm] = useState('')
   const [filteredModalProducts, setFilteredModalProducts] = useState<Product[]>([])
   const [page, setPage] = useState(1)
@@ -55,13 +56,13 @@ export default function ProductSearchModal({
     const id = ++latestRequest.current
     setLoading(true)
     try {
-      const result = await getProductsPageAction({
+      const result = await api.catalog.searchProducts({
         search: term.trim(),
         page: nextPage,
         pageSize: nextPageSize
       })
       if (id !== latestRequest.current) return
-      setFilteredModalProducts(result.items as Product[])
+      setFilteredModalProducts(result.items)
       setTotalCount(result.totalCount)
       setPage(result.page)
       setPageSize(result.pageSize)

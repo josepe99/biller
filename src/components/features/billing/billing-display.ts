@@ -1,4 +1,4 @@
-import type { SaleView } from '@/lib/actions/saleActions'
+import type { SaleView } from '@biller/pos-core'
 import type { CartItem } from '@/lib/types'
 
 /**

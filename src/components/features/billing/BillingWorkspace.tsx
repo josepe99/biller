@@ -8,7 +8,7 @@ import { useInvoiceManager } from '@/hooks/billing/useInvoiceManager'
 import { useCartManager } from '@/hooks/billing/useCartManager'
 import { useInvoiceBrowser } from '@/hooks/billing/useInvoiceBrowser'
 import { useDraftCustomerSync } from '@/hooks/billing/useDraftCustomerSync'
-import { getProductByBarcodeAction } from '@/lib/actions/productActions'
+import { usePosApi } from '@biller/pos-core/react'
 import { parseScannedCode } from '@/lib/utils/scan'
 import { formatParaguayanCurrency } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
@@ -29,6 +29,7 @@ import { NoCashRegisterNotice } from './ui/NoCashRegisterNotice'
  * is complete; the cash register context takes over once it loads (e.g. a register opened later).
  */
 export function BillingWorkspace({ initial }: { initial: BillingInitialData }) {
+  const api = usePosApi()
   const registerCtx = useCashRegister()
   const cashRegister = registerCtx.cashRegisterLoaded ? registerCtx.cashRegister : initial.cashRegister
   const checkout = registerCtx.cashRegisterLoaded ? registerCtx.checkout : initial.checkout
@@ -82,9 +83,9 @@ export function BillingWorkspace({ initial }: { initial: BillingInitialData }) {
       setIsSearchModalOpen(true)
       return
     }
-    const product = await getProductByBarcodeAction(term)
+    const product = await api.catalog.productByBarcode(term)
     if (product) {
-      cartManager.addProductToCart(product as Product)
+      cartManager.addProductToCart(product)
       setSearchTerm('')
       setIsSearchModalOpen(false)
       toast({ title: 'Producto agregado', description: product.name })

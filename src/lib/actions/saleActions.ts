@@ -2,6 +2,8 @@
 
 import { SaleController } from '@/lib/controllers/sale.controller'
 import { getCurrentUserId } from '@/lib/utils/current-user'
+import type { SaleView, SaleViewItem } from '@biller/pos-core'
+import { loadSaleView } from '@/lib/services/sale-view.service'
 import type {
   InvoiceCashierOption,
   InvoiceListItem,
@@ -57,41 +59,8 @@ export async function getInvoiceHistoryAction(userId: string, query = ''): Promi
   }))
 }
 
-export interface SaleViewItem {
-  id: string
-  barcode: string
-  name: string
-  quantity: number
-  unitPrice: number
-  /** Price actually charged (after discount) */
-  unitPriceWithIVA: number
-  /** Price before the product discount (same as unitPriceWithIVA when none) */
-  price: number
-  /** Product discount applied to this line, in % (0 = none) */
-  discountPercent: number
-  unity: string
-  ivaType: 'IVA 5%' | 'IVA 10%'
-}
-
-/** Read-only snapshot of an invoice for the billing home page, with its neighbours. */
-export interface SaleView {
-  saleNumber: string
-  date: string
-  status: string
-  cashier: string
-  customerName: string | null
-  customerRuc: string | null
-  notes: string | null
-  subtotal: number
-  tax: number
-  discount: number
-  total: number
-  items: SaleViewItem[]
-  /** Invoice just before this one (older), same cashier. */
-  previous: string | null
-  /** Invoice just after this one (newer), same cashier. */
-  next: string | null
-}
+// Read-only snapshot of an invoice (with its neighbours); defined in pos-core, shared with the edge.
+export type { SaleView, SaleViewItem }
 
 /**
  * Loads one of the logged-in user's invoices to browse it in read-only mode.
@@ -100,48 +69,7 @@ export interface SaleView {
 export async function getSaleViewAction(saleNumber?: string | null): Promise<SaleView | null> {
   const userId = await getCurrentUserId()
   if (!userId) return null
-
-  const saleController = new SaleController()
-  const number = saleNumber || (await saleController.getLatestSaleNumber(userId))
-  if (!number) return null
-
-  const sale = await saleController.getBySaleNumber(number)
-  if (!sale) return null
-
-  const { previous, next } = await saleController.getNeighbors(
-    { id: sale.id, createdAt: sale.createdAt },
-    // Neighbours within the invoice's own cashier, so a shared link keeps working for other viewers
-    { userId: sale.userId }
-  )
-
-  return {
-    saleNumber: sale.saleNumber,
-    date: sale.createdAt.toISOString(),
-    status: sale.status,
-    cashier: [sale.user?.name, sale.user?.lastname].filter(Boolean).join(' '),
-    customerName: sale.customer?.name ?? null,
-    customerRuc: sale.customer?.ruc ?? null,
-    notes: sale.notes ?? null,
-    subtotal: sale.subtotal,
-    tax: sale.tax,
-    discount: sale.discount ?? 0,
-    total: sale.total,
-    items: sale.saleItems.map((item) => ({
-      id: item.id,
-      barcode: item.product?.barcode ?? '',
-      name: item.product?.name ?? 'Producto',
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      unitPriceWithIVA: item.unitPrice,
-      // Same field names as a cart line, so the table renders old + new price identically
-      price: item.listPrice ?? item.unitPrice,
-      discountPercent: item.discountPercent ?? 0,
-      unity: item.product?.unity ?? 'UN',
-      ivaType: item.product?.iva === 5 ? 'IVA 5%' : 'IVA 10%',
-    })),
-    previous,
-    next,
-  }
+  return loadSaleView(userId, saleNumber)
 }
 
 export async function searchSalesAction(query: string, limit = 20) {

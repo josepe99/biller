@@ -7,48 +7,10 @@
  * - zzzzzzz: Sequential number (7 digits)
  */
 
-export interface InvoiceNumberConfig {
-  prefix?: string // First 3 digits
-  middle?: string // Middle 3 digits
-  sequence: number // Sequential number
-}
-
-/**
- * Generate invoice number in format xxx-xxx-zzzzzzz
- */
-export function generateInvoiceNumber(config: InvoiceNumberConfig): string {
-  const prefix = (config.prefix || '001').padStart(3, '0')
-  const middle = (config.middle || '001').padStart(3, '0')
-  const sequence = (config.sequence + 1).toString().padStart(7, '0')
-  
-  return `${prefix}-${middle}-${sequence}`
-}
-
-/**
- * Parse invoice number to extract components
- */
-export function parseInvoiceNumber(invoiceNumber: string): InvoiceNumberConfig | null {
-  const pattern = /^(\d{3})-(\d{3})-(\d{7})$/
-  const match = invoiceNumber.match(pattern)
-  
-  if (!match) {
-    return null
-  }
-  
-  return {
-    prefix: match[1],
-    middle: match[2],
-    sequence: parseInt(match[3])
-  }
-}
-
-/**
- * Validate invoice number format
- */
-export function isValidInvoiceNumber(invoiceNumber: string): boolean {
-  const pattern = /^\d{3}-\d{3}-\d{7}$/
-  return pattern.test(invoiceNumber)
-}
+// The pure number functions live in pos-core (shared with the POS app and mirrored by the Rust edge).
+import { generateInvoiceNumber, type InvoiceNumberConfig } from '@biller/pos-core'
+export { generateInvoiceNumber, parseInvoiceNumber, isValidInvoiceNumber } from '@biller/pos-core'
+export type { InvoiceNumberConfig } from '@biller/pos-core'
 
 /**
  * Get next sequence number from database

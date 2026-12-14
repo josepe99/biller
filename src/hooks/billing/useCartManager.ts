@@ -4,13 +4,8 @@ import {
   calculateCartTotals
 } from '@/lib/utils/cart-calculations'
 import { Product, CartItem } from '@/lib/types'
-import {
-  addSaleDraftItemAction,
-  getSaleDraftAction,
-  setSaleDraftItemQuantityAction,
-  type DraftResult,
-} from '@/lib/actions/saleDraftActions'
-import type { DraftView } from '@/lib/controllers/saleDraft.controller'
+import type { DraftView, Result } from '@biller/pos-core'
+import { usePosApi } from '@biller/pos-core/react'
 import { toast } from '@/hooks/use-toast'
 
 /** A removal (or quantity decrease) waiting for an admin password. */
@@ -43,6 +38,7 @@ export function useCartManager({
   /** Called with a draft loaded on the client (e.g. a register opened later) to restore the customer. */
   onDraftLoaded?: (draft: DraftView) => void
 }) {
+  const api = usePosApi()
   const [cart, setCart] = useState<CartItem[]>(() => toCart(initialDraft ?? null))
   // The server already loaded the draft for an open register: no need to fetch it again on mount
   const skipFirstLoad = useRef(initialDraft !== undefined && enabled)
@@ -55,13 +51,13 @@ export function useCartManager({
   onLoadedRef.current = onDraftLoaded
 
   const reload = useCallback(async () => {
-    const res = await getSaleDraftAction()
+    const res = await api.draft.get()
     if (res.ok) {
       setCart(toCart(res.data))
       return res.data
     }
     return null
-  }, [])
+  }, [api])
 
   // Restore the open draft (when the server didn't, e.g. a cash register opened after the page loaded)
   useEffect(() => {
@@ -74,7 +70,7 @@ export function useCartManager({
   }, [enabled, reload])
 
   /** Runs server calls in order; applies the server's cart when the queue is idle. */
-  const enqueue = (call: () => Promise<DraftResult<DraftView>>) => {
+  const enqueue = (call: () => Promise<Result<DraftView>>) => {
     pending.current += 1
     const task = queue.current.then(async () => {
       const res = await call().catch(() => null)
@@ -111,7 +107,7 @@ export function useCartManager({
     })
     setLastAddedProductId(product.id)
     setTimeout(() => setLastAddedProductId(null), 1000)
-    enqueue(() => addSaleDraftItemAction(product.id, 1))
+    enqueue(() => api.draft.addItem(product.id, 1))
   }
 
   const handleQuantityChange = (id: string, newQuantity: number) => {
@@ -123,7 +119,7 @@ export function useCartManager({
       return
     }
     setCart(prev => prev.map(i => (i.id === id ? { ...i, ...calculateItemDetails(i, newQuantity) } : i)))
-    enqueue(() => setSaleDraftItemQuantityAction(id, newQuantity))
+    enqueue(() => api.draft.setQuantity(id, newQuantity))
   }
 
   const handleRemoveItem = (id: string) => handleQuantityChange(id, 0)
@@ -133,7 +129,7 @@ export function useCartManager({
     if (!pendingRemoval) return null
     const { productId, toQuantity } = pendingRemoval
     const res = await queue.current.then(() =>
-      setSaleDraftItemQuantityAction(productId, toQuantity, adminPassword)
+      api.draft.setQuantity(productId, toQuantity, adminPassword)
     ).catch(() => null)
     if (!res?.ok) return res?.message ?? 'Sin conexión con el servidor.'
     setCart(toCart(res.data))
