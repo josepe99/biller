@@ -4,6 +4,10 @@
  *   node scripts/tsc-baseline.mjs update   -> stores the CURRENT errors in docs/offline/tsc-baseline.txt
  *   node scripts/tsc-baseline.mjs check    -> fails only when errors NOT in the baseline appear
  * The repo had type errors before the offline project (pdf, reports, auth...). New code must add none.
+ *
+ * An error is identified by `file: TSxxxx` (message text and line numbers are NOT compared: TypeScript
+ * prints object types with fields in a different order from run to run). The same file may have the
+ * same code several times; more occurrences than in the baseline count as new errors.
  */
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -24,29 +28,29 @@ const run = spawnSync(process.execPath, [tsc, '--noEmit', '-p', '.'], {
 })
 const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
 
-// "path(line,col): error TSxxxx: message" -> "path: error TSxxxx: message" (line numbers move around)
-const current = [
-  ...new Set(
-    output
-      .split(/\r?\n/)
-      .filter((line) => /^[^\s].*\(\d+,\d+\): error TS\d+/.test(line))
-      .map((line) => line.replace(/\(\d+,\d+\)/, '').replace(/\\/g, '/').trim()),
-  ),
-].sort()
+const keys = output
+  .split(/\r?\n/)
+  .map((line) => /^(\S.*?)\(\d+,\d+\): error (TS\d+):/.exec(line))
+  .filter(Boolean)
+  .map((m) => `${m[1].replace(/\\/g, '/')}: ${m[2]}`)
+  // .next/ holds generated Next.js type files that depend on old builds on this machine
+  .filter((key) => !key.startsWith('.next/'))
+  .sort()
+
+const count = (list) => list.reduce((map, k) => map.set(k, (map.get(k) ?? 0) + 1), new Map())
 
 if (mode === 'update') {
-  writeFileSync(baselineFile, current.join('\n') + '\n')
-  console.log(`baseline updated: ${current.length} known errors`)
+  writeFileSync(baselineFile, keys.join('\n') + '\n')
+  console.log(`baseline updated: ${keys.length} known errors`)
   process.exit(0)
 }
 
-const baseline = new Set(
-  existsSync(baselineFile) ? readFileSync(baselineFile, 'utf8').split(/\r?\n/).filter(Boolean) : [],
-)
-const fresh = current.filter((line) => !baseline.has(line))
+const baseline = existsSync(baselineFile) ? readFileSync(baselineFile, 'utf8').split(/\r?\n/).filter(Boolean) : []
+const known = count(baseline)
+const fresh = [...count(keys)].filter(([k, n]) => n > (known.get(k) ?? 0))
 if (fresh.length) {
   console.error('NEW TypeScript errors (not in docs/offline/tsc-baseline.txt):')
-  for (const line of fresh) console.error('  ' + line)
+  for (const [k, n] of fresh) console.error(`  ${k}  (${n} now, ${known.get(k) ?? 0} in the baseline)`)
   process.exit(1)
 }
-console.log(`typecheck ok: no new errors (${current.length} known, baseline ${baseline.size})`)
+console.log(`typecheck ok: no new errors (${keys.length} known, baseline ${baseline.length})`)

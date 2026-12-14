@@ -71,6 +71,24 @@ const phases = {
   ],
 }
 
+const appUp = {
+  name: 'cloud app reachable at localhost:3000',
+  run: async () => {
+    if (await canConnect('127.0.0.1', 3000)) return true
+    log('  The app is not running. Start it:  MONGO_PORT=27017 APP_PORT=3000 docker compose -f docker-compose.dev.yml up -d')
+    log('  (inside the container DATABASE_URL must point to mongo:27017, see docs/offline/DECISIONS.md)')
+    return false
+  },
+}
+
+// Phase 1: pos-core + PosApi port. The unit and integration suites of phase 0 already include the
+// golden vectors, the hook tests and the PosApi conformance suite (tests/conformance).
+phases[1] = [
+  { name: 'next build', run: () => npm('run', 'build') },
+  appUp,
+  { name: 'smoke: main pages render (200, no error page)', run: () => node('scripts/smoke-pages.mjs') },
+]
+
 const last = Math.max(...Object.keys(phases).map(Number))
 const upTo = target === 'all' ? last : Number(target)
 if (!Number.isInteger(upTo) || upTo < 0 || upTo > 7) {
