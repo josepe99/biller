@@ -1,6 +1,7 @@
 "use server"
 
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller';
+import { assertRegisterOwnedByCloud } from '@/lib/sync/ownership';
 import type { CashRegisterPageParams } from '@/lib/datasources/cashRegister.datasource';
 import { getServerPermissions } from '@/lib/utils/server-auth';
 import { buildPage, normalizePagination } from '@/lib/utils/pagination';
@@ -53,6 +54,8 @@ export async function closeCheckout(params: {
 	totalOther?: number;
 	// expectedMoney and missingMoney are computed server-side in the controller
 }) {
+	// The register of a checkout run by a local edge server is closed there (its own sync command closes it here)
+	await assertRegisterOwnedByCloud(params.id);
 	return await controller.closeCheckout(params);
 }
 

@@ -11,6 +11,7 @@ import { authorizeWithAdminPassword } from '@/lib/services/admin-authorization.s
 import { calculateItemDetails } from '@/lib/utils/cart-calculations'
 import { generateInvoiceNumber } from '@/lib/utils/invoice-generator'
 import type { Product } from '@/lib/types'
+import { checkoutOwnedByEdgeError } from '@/lib/sync/ownership'
 import { computeSaleTotals, type DraftPayment, type DraftView } from '@biller/pos-core'
 
 // What the POS needs to rebuild its cart after a reload (defined in pos-core, shared with the edge).
@@ -58,6 +59,8 @@ export class SaleDraftController {
     if (!register?.checkoutId) {
       throw new CustomError('No tienes una caja abierta.', 'NO_CASH_REGISTER')
     }
+    // A checkout run by a local edge server sells there, never from the cloud
+    if (register.checkout?.edgeNodeId) throw checkoutOwnedByEdgeError()
     return { userId: this.userId, checkoutId: register.checkoutId, cashRegisterId: register.id }
   }
 

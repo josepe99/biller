@@ -1,6 +1,7 @@
 import { CashRegisterDatasource, type CashRegisterPageParams } from '@/lib/datasources/cashRegister.datasource';
 import { CashRegister, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { assertCheckoutOwnedByCloud } from '@/lib/sync/ownership';
 
 export class CashRegisterController {
   private cashRegisterDatasource: CashRegisterDatasource;
@@ -32,6 +33,8 @@ export class CashRegisterController {
     openingNotes?: string;
     openedAt?: Date;
   }) {
+    // A checkout run by a local edge server is opened there, never from the cloud
+    await assertCheckoutOwnedByCloud(params.checkoutId);
     return this.cashRegisterDatasource.openCheckout(params);
   }
 

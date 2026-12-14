@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { LIVE_SALE } from '@/lib/constants/sale-filters'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
+import { cloudOwnedCheckout } from '@/lib/sync/ownership'
 import {
   AUTO_CLOSE_NOTE,
   INACTIVITY_SETTING_NAME,
@@ -56,7 +57,8 @@ async function closeRegister(registerId: string, closedById: string): Promise<bo
 /** Close every OPEN register opened by this user (used when the browser detects inactivity). */
 export async function closeOpenRegistersForUser(userId: string): Promise<number> {
   const open = await prisma.cashRegister.findMany({
-    where: { status: 'OPEN', deletedAt: null, openedById: userId },
+    // Registers of a checkout run by a local edge server are not the cloud's to close
+    where: { status: 'OPEN', deletedAt: null, openedById: userId, checkout: { is: cloudOwnedCheckout } },
     select: { id: true },
   })
   let closed = 0
@@ -82,7 +84,9 @@ export async function sweepInactivity(): Promise<{ closedRegisters: number; expi
 
   if (config.autoCloseCashRegister) {
     const open = await prisma.cashRegister.findMany({
-      where: { status: 'OPEN', deletedAt: null },
+      // The cashier of an edge-run checkout works on the local server: the cloud sees no activity from
+      // them and would close their register by mistake, so those registers are left alone here.
+      where: { status: 'OPEN', deletedAt: null, checkout: { is: cloudOwnedCheckout } },
       select: { id: true, openedById: true, openedAt: true },
     })
     for (const reg of open) {
