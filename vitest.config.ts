@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
  * Test runner for the whole TypeScript side (unit, hooks/components, cloud integration).
  * - `tests/unit/**`         pure functions, no database
  * - `tests/integration/**`  need MongoDB (replica set); each file gets its own throw-away database
- * Run: `npm test` (everything) · `npm run test:unit` · `npm run test:int`
+ * Run: `npm test` (everything) Â· `npm run test:unit` Â· `npm run test:int`
  */
 export default defineConfig({
   // tsconfig has `jsx: preserve` (Next compiles it); tests need the automatic React runtime
@@ -14,6 +14,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, 'src'),
       '@biller/pos-core': path.resolve(__dirname, 'pos-core/src'),
+      '@sync-protocol': path.resolve(__dirname, 'sync-protocol'),
     },
   },
   test: {

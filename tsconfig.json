@@ -21,7 +21,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@biller/pos-core": ["./pos-core/src/index.ts"],
-      "@biller/pos-core/*": ["./pos-core/src/*"]
+      "@biller/pos-core/*": ["./pos-core/src/*"],
+      "@sync-protocol/*": ["./sync-protocol/*"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

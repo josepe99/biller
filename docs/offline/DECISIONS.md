@@ -28,3 +28,20 @@ without asking the programmer.
 - **Finding: `authorizeWithAdminPassword` accepts the password of ANY active admin** and returns the first match.
   The edge reproduces this behaviour (bcrypt compare against every active admin).
 - **Finding: stock is not decremented on sale** (confirmed by a characterization test). v1 keeps it that way (D7).
+
+## Phase 2
+
+- **MongoDB quirk (bit us twice):** a filter `field: null` does NOT match documents where the field is missing.
+  Everything new writes `deletedAt: null` / `usedAt: null` explicitly AND reads with
+  `OR: [{ field: null }, { field: { isSet: false } }]` (EdgePairingCode.usedAt, EmailTemplate, Connection, EdgeNode).
+- **Idempotency by receipt:** `SyncReceipt` has a `clientRef` (the `payload.clientId` of the record a command created)
+  so later commands can reference it (a sale pointing at a cash register opened offline).
+- **Cursor + tombstones:** `(updatedAt, id)` cursor; `tombstones` use `(deletedAt, id)`. `cash_registers` are pulled only
+  on the first pull (OPEN ones of the edge's checkouts) because from then on the edge owns them.
+- **Clock policy for `createdAt`/`occurredAt` (supersedes the 24 h wording of 01-architecture):** an edge may legitimately
+  be offline for days, so OLD dates are accepted. A date more than 10 minutes in the FUTURE is replaced by the reception time.
+- **Block reservations are serialized per checkout inside the process** (`runExclusive`) with the write-conflict retry as a
+  safety net across processes: 20 simultaneous requests used to produce dozens of aborted transactions.
+- **`ajv`/`ajv-formats` are runtime dependencies** now (the cloud validates incoming messages against the shared schema).
+- **Checkout numbering:** assigning checkouts to an edge fails when two checkouts share (prefix, middle) anywhere in the system
+  (`CHECKOUT_NUMBERING_CONFLICT`), because `Sale.saleNumber` is unique globally.

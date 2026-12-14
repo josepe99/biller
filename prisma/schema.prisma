@@ -32,6 +32,9 @@ model User {
   creditNotes         CreditNote[]
   deletedSaleItems    SaleItem[]           @relation("SaleItemDeletedBy")
   requestedSaleItems  SaleItem[]           @relation("SaleItemRequestedBy")
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Role model for defining user roles
@@ -46,6 +49,9 @@ model Role {
   // Relations
   userRoles       UserRoleAssignment[]
   rolePermissions RolePermission[]
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Permission model for defining specific permissions
@@ -63,6 +69,8 @@ model Permission {
   rolePermissions RolePermission[]
 
   @@unique([resource, action])
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Junction table for User-Role many-to-many relationship
@@ -83,6 +91,8 @@ model UserRoleAssignment {
   @@unique([userId, roleId])
   @@index([userId])
   @@index([roleId])
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Junction table for Role-Permission many-to-many relationship
@@ -103,6 +113,8 @@ model RolePermission {
   @@unique([roleId, permissionId])
   @@index([roleId])
   @@index([permissionId])
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Session model for authentication without JWT
@@ -148,6 +160,9 @@ model Product {
   category        Category?        @relation(fields: [categoryId], references: [id])
   saleItems       SaleItem[]
   creditNoteItems CreditNoteItem[]
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Category model for product organization
@@ -161,6 +176,9 @@ model Category {
 
   // Relations
   products Product[]
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Sale model for transactions
@@ -279,6 +297,9 @@ model Customer {
 
   // Relations
   sales Sale[]
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Checkout model for managing multiple cash registers/checkouts
@@ -293,6 +314,7 @@ model Checkout {
   invoiceMiddle   String    @default("001") // Middle 3 digits (xxx)
   invoiceSequence Int // Last 7 digits (zzzzzzz) - sequential number
   isPrincipal     Boolean   @default(false) // Whether this checkout is the principal/default checkout
+  edgeNodeId      String?   @db.ObjectId // owner: null = the cloud, otherwise the local edge server that runs this checkout
 
   // Relations
   sales              Sale[]
@@ -300,6 +322,9 @@ model Checkout {
   transactions       Transaction[]  @relation("TransactionCheckout")
   sourceTransactions Transaction[]  @relation("TransactionCheckoutSource")
   targetTransactions Transaction[]  @relation("TransactionCheckoutTarget")
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Cash register model for tracking opening/closing sessions and cash summary
@@ -341,6 +366,8 @@ model CashRegister {
   @@index([closedById])
   @@index([status])
   @@index([openedAt])
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 // Enums
@@ -423,15 +450,15 @@ model Transaction {
 
 enum PaymentMethod {
   CASH // Efectivo (PYG)
-  DEBIT_CARD // Tarjeta de débito (Visa, Mastercard)
-  CREDIT_CARD // Tarjeta de crédito (Visa, Mastercard, Amex)
+  DEBIT_CARD // Tarjeta de dÃ©bito (Visa, Mastercard)
+  CREDIT_CARD // Tarjeta de crÃ©dito (Visa, Mastercard, Amex)
   TIGO_MONEY // Tigo Money (mobile wallet)
   PERSONAL_PAY // Personal Pay (Claro's mobile wallet)
   BANK_TRANSFER // Transferencia bancaria (TEF, deposito)
   QR_PAYMENT // Pagos con QR (PagoExpress, Billetera PagoPY QR)
   CRYPTO // Criptomonedas (Bitcoin, etc.)
-  CHEQUE // Cheque (raro, pero aún usado en algunos casos)
-  OTHER // Otros métodos no listados
+  CHEQUE // Cheque (raro, pero aÃºn usado en algunos casos)
+  OTHER // Otros mÃ©todos no listados
 }
 
 enum MovementType {
@@ -448,6 +475,9 @@ model Settings {
   values      Json
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  // sync pull cursor (updatedAt, id)
+  @@index([updatedAt])
 }
 
 enum ConnectionType {
@@ -494,4 +524,83 @@ model EmailTemplate {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+}
+
+// ---------------------------------------------------------------------------------------------
+// Offline / edge sync (docs/offline/02-sync-protocol.md)
+// ---------------------------------------------------------------------------------------------
+
+enum EdgeStatus {
+  ACTIVE
+  REVOKED
+}
+
+/// A local server (Rust "biller-edge") installed in a store. It runs the checkouts listed in
+/// `checkoutIds` (a checkout belongs to the cloud OR to one edge, never both).
+model EdgeNode {
+  id          String     @id @default(auto()) @map("_id") @db.ObjectId
+  name        String     @unique
+  checkoutIds String[]   @db.ObjectId
+  apiKeyHash  String? // sha256 of the API key; null until the edge is paired
+  status      EdgeStatus @default(ACTIVE)
+  version     String?
+  lastSeenAt  DateTime?
+  lastPullAt  DateTime?
+  lastPushAt  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+}
+
+/// One-time code to pair an edge. Only its hash is stored.
+model EdgePairingCode {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  edgeId    String    @db.ObjectId
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([edgeId])
+}
+
+/// Idempotency: one row per command received from an edge. Replaying a command returns this result.
+model SyncReceipt {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  edgeId     String   @db.ObjectId
+  commandId  String
+  clientRef  String? // payload.clientId of the record this command created (lets later commands reference it)
+  type       String
+  status     String // APPLIED | REJECTED
+  cloudId    String?
+  code       String?
+  message    String?
+  receivedAt DateTime @default(now())
+
+  @@unique([edgeId, commandId])
+  @@index([edgeId, clientRef])
+  @@index([edgeId, status])
+}
+
+/// Range of invoice numbers (sequence part) reserved to an edge for one checkout.
+model InvoiceNumberBlock {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  checkoutId String   @db.ObjectId
+  edgeId     String   @db.ObjectId
+  fromSeq    Int
+  toSeq      Int
+  createdAt  DateTime @default(now())
+
+  @@index([checkoutId, fromSeq])
+  @@index([edgeId])
+}
+
+/// Hard deletes of synced entities (the edge cannot see a row that no longer exists).
+model SyncTombstone {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  entity    String
+  entityId  String   @db.ObjectId
+  deletedAt DateTime @default(now())
+
+  @@index([deletedAt])
 }
