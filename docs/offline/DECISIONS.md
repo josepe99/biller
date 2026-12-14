@@ -50,3 +50,21 @@ without asking the programmer.
   (`INVALID_PAYLOAD`, the batch goes on). The edge must require a RUC before creating a customer offline.
 - **Close of a cash register** reuses `CashRegisterController.closeCheckout` (not inside the receipt transaction); replays are
   detected by comparing `closedAt`/`closedById` of the already-closed register.
+
+## Phase 3 (edge core, Rust)
+- **rusqlite (bundled SQLite) instead of sqlx.** One writer connection behind a mutex, `spawn_blocking` from axum. Simpler atomic
+  transactions (`BEGIN IMMEDIATE`), FTS-free, no async driver. WAL + `synchronous=FULL` as planned.
+- **Product search uses `LIKE %q%` (with `%`/`_` escaped), not FTS5.** The cloud searches "contains", and prefix-token FTS would behave
+  differently (the conformance suite compares them). Indexes on name/barcode are enough for the catalog sizes in scope.
+- **OpenAPI is generated from the route table** that also builds the axum router (`edge/openapi.json`, drift test), not from utoipa
+  schema derives. Request/response shapes are verified by the PosApi conformance suite instead of a derived schema.
+- **Charge does not validate that payments cover the total** (same as the cloud's `charge`; the conformance suite pays `1` for a
+  `10000` cart). The cloud push DOES validate (`PAYMENTS_MISMATCH`), so the UI must always send complete payments.
+- **Login lock**: 5 wrong passwords lock the account 5 minutes (same thresholds as the admin-password check). Sessions last 60 minutes,
+  heartbeat slides them up to `refresh_before` (5 days), as in the cloud.
+- **`invoiceEmailConfigured` is `true` on the edge**: the cloud sends the invoice e-mail when it applies the sale.
+- **Refs in commands**: a register/customer created on the edge is referenced by `clientId` (UUID), one that came from the cloud by
+  `cloudId` (24-hex ObjectId). The edge never rewrites ids after a sync.
+- **Test-only code** (`/__test/*` endpoints, `Store::test_set_product_price`) is behind the `test-support` cargo feature, absent from release builds.
+- **Conformance fixture**: `edge/fixtures/dev-seed.json` must not contain data the suite creates (barcode 7799123456789, RUC 8877665-4).
+- Test infra: `test:int` runs with `--maxWorkers=4` (8 parallel `prisma db push` exhausted the host's memory).

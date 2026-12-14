@@ -12,7 +12,7 @@
     "typecheck:baseline": "node scripts/tsc-baseline.mjs update",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:int": "vitest run tests/integration",
+    "test:int": "vitest run tests/integration --maxWorkers=4",
     "test:edge": "vitest run --config vitest.edge.config.ts",
     "test:watch": "vitest",
     "start": "next start",
