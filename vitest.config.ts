@@ -1,0 +1,31 @@
+import path from 'node:path'
+import { defineConfig } from 'vitest/config'
+
+/**
+ * Test runner for the whole TypeScript side (unit, hooks/components, cloud integration).
+ * - `tests/unit/**`         pure functions, no database
+ * - `tests/integration/**`  need MongoDB (replica set); each file gets its own throw-away database
+ * Run: `npm test` (everything) · `npm run test:unit` · `npm run test:int`
+ */
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+      '@biller/pos-core': path.resolve(__dirname, 'pos-core/src'),
+    },
+  },
+  test: {
+    include: ['tests/**/*.test.{ts,tsx}'],
+    environment: 'node',
+    setupFiles: ['tests/setup.ts'],
+    testTimeout: 30_000,
+    hookTimeout: 90_000,
+    // Integration files create and drop their own database, so files may run in parallel.
+    pool: 'forks',
+    coverage: {
+      provider: 'v8',
+      include: ['src/lib/**', 'pos-core/src/**'],
+      reporter: ['text-summary', 'lcov'],
+    },
+  },
+})
