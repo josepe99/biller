@@ -46,10 +46,14 @@ export async function runAsSessionCompany<T>(sessionId: string | null | undefine
   return companyId ? runAsCompany(companyId, work) : work();
 }
 
+// Imported once and shared: Vitest can hand out the real module (not the mock) to concurrent
+// dynamic imports, which made parallel queries lose their company.
+let nextHeaders: Promise<typeof import("next/headers")> | undefined;
+
 async function companyOfCookie(): Promise<string | null> {
   let sessionId: string | undefined;
   try {
-    const { cookies } = await import("next/headers");
+    const { cookies } = await (nextHeaders ??= import("next/headers"));
     sessionId = (await cookies()).get("sessionId")?.value;
   } catch {
     return null; // outside a request
