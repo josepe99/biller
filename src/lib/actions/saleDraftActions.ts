@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAccess } from '@/lib/utils/guard'
 import { CustomError } from '@/lib/error/custom-error'
 import { cookies } from 'next/headers'
 import { after } from 'next/server'
@@ -36,27 +37,33 @@ async function run<T>(fn: (controller: SaleDraftController) => Promise<T>): Prom
 }
 
 export async function getSaleDraftAction(): Promise<DraftResult<DraftView | null>> {
+  await requireAccess('sales:create')
   return run((c) => c.get())
 }
 
 export async function addSaleDraftItemAction(productId: string, quantity = 1) {
+  await requireAccess('sales:create')
   return run((c) => c.addItem(productId, quantity))
 }
 
 /** Changing the quantity is free; quantity 0 removes the product and needs `adminPassword`. */
 export async function setSaleDraftItemQuantityAction(productId: string, quantity: number, adminPassword?: string) {
+  await requireAccess('sales:create')
   return run((c) => c.setQuantity(productId, quantity, adminPassword))
 }
 
 export async function removeSaleDraftItemAction(productId: string, adminPassword: string) {
+  await requireAccess('sales:create')
   return run((c) => c.removeItem(productId, adminPassword))
 }
 
 export async function setSaleDraftCustomerAction(customerId: string | null) {
+  await requireAccess('sales:create')
   return run((c) => c.setCustomer(customerId))
 }
 
 export async function chargeSaleDraftAction(payments: DraftPayment[]) {
+  await requireAccess('sales:create')
   const result = await run((c) => c.charge(payments))
   if (result.ok) {
     const { saleNumber } = result.data

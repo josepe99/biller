@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/utils/guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getObject } from "@/lib/storage";
 
@@ -7,7 +8,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ key: string[] }> },
 ) {
-  if (!request.cookies.get("sessionId")?.value) {
+  try {
+    await requireAccess();
+  } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 

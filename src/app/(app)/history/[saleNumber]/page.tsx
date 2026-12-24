@@ -1,3 +1,4 @@
+import { requirePageAccess } from '@/lib/utils/page-guard'
 import { notFound } from 'next/navigation';
 import { getSaleBySaleNumber, getInvoiceCashiersAction } from '@/lib/actions/saleActions';
 import { SaleController } from '@/lib/controllers/sale.controller';
@@ -21,6 +22,7 @@ export default async function SaleDetailPage({
   params: Promise<{ saleNumber: string }>;
   searchParams: Promise<SearchParams>;
 }) {
+  await requirePageAccess('sales:read')
   const { saleNumber } = await params;
   const query = await searchParams;
 

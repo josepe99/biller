@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAccess } from '@/lib/utils/guard'
 import { cookies } from 'next/headers'
 import { prepareInvoiceEmail } from '@/lib/services/invoice-email.service'
 import { getActiveEmailConfig } from '@/lib/services/connections.service'
@@ -11,6 +12,7 @@ import { getActiveEmailConfig } from '@/lib/services/connections.service'
  * Only the boolean is returned: the credentials never reach the browser.
  */
 export async function isInvoiceEmailConfiguredAction(): Promise<boolean> {
+  await requireAccess()
   try {
     return (await getActiveEmailConfig()) !== null
   } catch (error) {
@@ -24,6 +26,7 @@ export async function isInvoiceEmailConfiguredAction(): Promise<boolean> {
  * returns the subject/html/text/recipients. Sending happens after a sale is charged (`sendInvoiceEmail`).
  */
 export async function prepareInvoiceEmailAction(saleNumber: string) {
+  await requireAccess('sales:read')
   if (!(await cookies()).get('sessionId')?.value) {
     return { ready: false as const, reason: 'UNAUTHORIZED' as const }
   }

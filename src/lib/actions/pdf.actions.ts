@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAccess } from '@/lib/utils/guard'
 import type { InvoiceFilters, InvoiceListItem } from "@/lib/types/invoices";
 import pdfController from "@/lib/controllers/pdf.controller";
 import { SaleStatus } from "@prisma/client";
@@ -71,6 +72,7 @@ function buildFileName(prefix: string, suffix?: string): string {
 export async function generateInvoiceListPDF(
   invoiceData: GenerateInvoiceListPDFInput = {},
 ): Promise<GenerateInvoiceListPDFResult> {
+  await requireAccess('sales:read')
   const { pdfBuffer, ...rest } = await pdfController.generateInvoiceList(
     invoiceData,
   );
@@ -92,6 +94,7 @@ export async function generateInvoiceListPDF(
 export async function generateInvoiceDetailPDF(
   saleNumber: string,
 ): Promise<PDFDownloadResult> {
+  await requireAccess('sales:read')
   const { pdfBuffer, invoice } = await pdfController.generateInvoiceDetail(
     saleNumber,
   );
@@ -113,6 +116,7 @@ export async function generateInvoiceDetailPDF(
 export async function generateCashRegisterDetailPDF(
   cashRegisterId: string,
 ): Promise<PDFDownloadResult> {
+  await requireAccess('cashRegister:read')
   const { pdfBuffer, cashRegister } = await pdfController.generateCashRegisterDetail(
     cashRegisterId,
   );
@@ -134,6 +138,7 @@ export async function generateCashRegisterDetailPDF(
 export async function generateDailySalesReportPDF(
   filters: DailyReportPDFInput,
 ): Promise<PDFDownloadResult> {
+  await requireAccess('reports:read')
   const result = await pdfController.generateDailySalesReport({ filters });
   const { pdfBuffer, ...metadata } = result;
   const base64 = pdfBuffer.toString("base64");
@@ -161,6 +166,7 @@ export async function generateDailySalesReportPDF(
 export async function generateProductSalesReportPDF(
   filters: ProductReportPDFInput,
 ): Promise<PDFDownloadResult> {
+  await requireAccess('reports:read')
   const result = await pdfController.generateProductSalesReport({ filters });
   const { pdfBuffer, ...metadata } = result;
   const base64 = pdfBuffer.toString("base64");
@@ -187,6 +193,7 @@ export async function generateProductSalesReportPDF(
 export async function generateUserSalesReportPDF(
   filters: UserReportPDFInput,
 ): Promise<PDFDownloadResult> {
+  await requireAccess('reports:read')
   const result = await pdfController.generateUserSalesReport({ filters });
   const { pdfBuffer, ...metadata } = result;
   const base64 = pdfBuffer.toString("base64");

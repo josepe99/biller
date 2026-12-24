@@ -103,7 +103,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       where: { saleNumber, ...LIVE_SALE },
       include: {
         saleItems: { where: LIVE_ITEMS, include: { product: true } },
-        user: true,
+        user: { select: { id: true, name: true, lastname: true, email: true, role: true } },
         customer: true,
       },
     });
@@ -114,7 +114,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       where: { id, ...LIVE_SALE },
       include: {
         saleItems: { where: LIVE_ITEMS, include: { product: true } },
-        user: true,
+        user: { select: { id: true, name: true, lastname: true, email: true, role: true } },
         customer: true,
       },
     });
@@ -127,7 +127,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       orderBy: { createdAt: "desc" },
       include: {
         saleItems: { where: LIVE_ITEMS, include: { product: true } },
-        user: true,
+        user: { select: { id: true, name: true, lastname: true, email: true, role: true } },
         customer: true,
       },
       where: { ...LIVE_SALE, userId: userId },
@@ -235,7 +235,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       prisma.sale.findMany({
         where,
         include: {
-          user: true,
+          user: { select: { id: true, name: true, lastname: true, email: true, role: true } },
           customer: true,
           checkout: true,
         },
@@ -447,7 +447,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       },
       include: {
         saleItems: { where: LIVE_ITEMS, include: { product: true } },
-        user: true,
+        user: { select: { id: true, name: true, lastname: true, email: true, role: true } },
         customer: true,
       },
       take: limit,

@@ -1,5 +1,6 @@
 "use server"
 
+import { requireAccess } from '@/lib/utils/guard'
 import { SaleController } from '@/lib/controllers/sale.controller'
 import { getCurrentUserId } from '@/lib/utils/current-user'
 import type { SaleView, SaleViewItem } from '@biller/pos-core'
@@ -13,6 +14,7 @@ import type {
 } from '@/lib/types/invoices'
 
 export async function getSalesHistoryAction(userId: string, limit = 50, offset = 0) {
+  await requireAccess('sales:read')
   const saleController = new SaleController()
   return saleController.getSalesHistory(userId, limit, offset)
 }
@@ -34,6 +36,7 @@ export interface InvoiceHistoryRow {
 
 /** Fast, lightweight data for the billing history modal. */
 export async function getInvoiceHistoryAction(userId: string, query = ''): Promise<InvoiceHistoryRow[]> {
+  await requireAccess('sales:read')
   const saleController = new SaleController()
   const q = query.trim()
   const limit = 50
@@ -67,31 +70,34 @@ export type { SaleView, SaleViewItem }
  * Without `saleNumber` returns the user's most recent invoice.
  */
 export async function getSaleViewAction(saleNumber?: string | null): Promise<SaleView | null> {
+  await requireAccess('sales:read', 'sales:create')
   const userId = await getCurrentUserId()
   if (!userId) return null
   return loadSaleView(userId, saleNumber)
 }
 
 export async function searchSalesAction(query: string, limit = 20) {
+  await requireAccess('sales:read', 'creditNotes:create')
   const saleController = new SaleController()
   return saleController.searchSales(query, limit)
 }
 
 export async function createSaleAction(data: Parameters<SaleController['create']>[0]) {
+  const actor = await requireAccess('sales:create')
+  data = { ...data, userId: actor.id }
   const saleController = new SaleController()
   return saleController.create(data)
 }
 
 export async function getSaleBySaleNumber(saleNumber: string) {
+  await requireAccess('sales:read', 'creditNotes:create')
   const saleController = new SaleController()
-  const sale = await saleController.getBySaleNumber(saleNumber)
-  if (!sale?.user) return sale
-  // Never expose the cashier's password hash to the client
-  const { password: _password, ...user } = sale.user
-  return { ...sale, user } as typeof sale
+  // The datasource never selects the cashier's password hash
+  return saleController.getBySaleNumber(saleNumber)
 }
 
 export async function getInvoicesAction(query: InvoiceQuery = {}): Promise<InvoiceListResponse> {
+  await requireAccess('sales:read')
   const saleController = new SaleController()
   const { limit = 50, offset = 0, ...filters } = query
   const { sales, totalCount } = await saleController.getInvoices(filters, limit, offset)
@@ -137,6 +143,7 @@ export async function getInvoicesAction(query: InvoiceQuery = {}): Promise<Invoi
 }
 
 export async function getInvoiceCashiersAction(): Promise<InvoiceCashierOption[]> {
+  await requireAccess('sales:read')
   const saleController = new SaleController()
   const cashiers = await saleController.getInvoiceCashiers()
   
@@ -151,6 +158,7 @@ export async function getInvoiceCashiersAction(): Promise<InvoiceCashierOption[]
  * Updates the status of a sale
  */
 export async function updateSaleStatusAction(saleId: string, status: string) {
+  await requireAccess('sales:update')
   try {
     const saleController = new SaleController()
     const result = await saleController.updateStatus(saleId, status)
@@ -165,6 +173,7 @@ export async function updateSaleStatusAction(saleId: string, status: string) {
  * Updates the notes of a sale
  */
 export async function updateSaleNotesAction(saleId: string, notes: string) {
+  await requireAccess('sales:update')
   try {
     const saleController = new SaleController()
     const result = await saleController.updateNotes(saleId, notes)
@@ -179,6 +188,7 @@ export async function updateSaleNotesAction(saleId: string, notes: string) {
  * Updates both status and notes of a sale
  */
 export async function updateSaleAction(saleId: string, data: { status?: string; notes?: string }) {
+  await requireAccess('sales:update')
   try {
     const saleController = new SaleController()
     const result = await saleController.updateSale(saleId, data)

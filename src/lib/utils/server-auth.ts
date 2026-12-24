@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
-import { AuthController } from '@/lib/controllers/auth.controller'
-import { CustomError } from '@/lib/error/custom-error'
+import { PermissionController } from '@/lib/controllers/permission.controller'
+import { getSessionUser } from '@/lib/utils/guard'
 
 /**
  * Permissions of the logged-in user, resolved on the SERVER from the session cookie.
@@ -16,13 +16,11 @@ export async function getServerSessionId(): Promise<string | null> {
  * (missing cookie, or a stale cookie pointing to an expired/deleted session).
  */
 export async function getServerPermissionsOrNull(): Promise<string[] | null> {
-  const sessionId = await getServerSessionId()
-  if (!sessionId) return null
+  const user = await getSessionUser()
+  if (!user) return null
   try {
-    return await new AuthController().getPermissionsBySessionId(sessionId)
+    return await new PermissionController().getPermissionsByUserId(user.id)
   } catch (error) {
-    // An expired session is an expected state, not a server error
-    if (error instanceof CustomError && error.code === 'SESSION_EXPIRED') return null
     console.error('Error resolving permissions:', error)
     return []
   }

@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/utils/guard";
 import { NextRequest, NextResponse } from "next/server";
 import {
   ALLOWED_IMAGE_TYPES,
@@ -9,7 +10,9 @@ import {
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  if (!request.cookies.get("sessionId")?.value) {
+  try {
+    await requireAccess('products:create', 'products:update', 'settings:update');
+  } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 

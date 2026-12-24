@@ -1,3 +1,4 @@
+import { requirePageAccess } from '@/lib/utils/page-guard'
 import Link from 'next/link'
 import { ReceiptText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -57,6 +58,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 
 /** Sales history: server-rendered, filters/pagination live in the URL. */
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await requirePageAccess('sales:read')
   const [permissions, sp, currentUserId] = await Promise.all([
     getServerPermissions(),
     searchParams,

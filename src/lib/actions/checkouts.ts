@@ -1,11 +1,13 @@
 "use server"
 
+import { requireAccess } from '@/lib/utils/guard'
 import { CheckoutController } from '@/lib/controllers/checkout.controller';
 import { prisma } from '@/lib/prisma';
 
 const checkoutController = new CheckoutController();
 
 export async function getCheckoutsAction() {
+  await requireAccess('checkout:read')
   try {
     return await checkoutController.getAllCheckouts();
   } catch (error) {
@@ -15,6 +17,7 @@ export async function getCheckoutsAction() {
 }
 
 export async function getCheckoutByIdAction(id: string) {
+  await requireAccess('checkout:read')
   try {
     return await checkoutController.getCheckoutById(id);
   } catch (error) {
@@ -27,6 +30,7 @@ export async function createCheckoutAction(data: {
   name: string;
   description?: string;
 }) {
+  await requireAccess('checkout:update')
   try {
     const checkout = await checkoutController.create(data);
     return checkout;
@@ -42,6 +46,7 @@ export async function updateCheckoutAction(id: string, data: {
   location?: string;
   isActive?: boolean;
 }) {
+  await requireAccess('checkout:update')
   try {
     const checkout = await checkoutController.update(id, data);
     return checkout;
@@ -52,6 +57,7 @@ export async function updateCheckoutAction(id: string, data: {
 }
 
 export async function deleteCheckoutAction(id: string) {
+  await requireAccess('checkout:delete')
   try {
     const checkout = await checkoutController.delete(id);
     return checkout;
@@ -62,6 +68,7 @@ export async function deleteCheckoutAction(id: string) {
 }
 
 export async function getActiveCheckoutsAction() {
+  await requireAccess('checkout:read')
   try {
     return await checkoutController.getActiveCheckouts();
   } catch (error) {
@@ -71,6 +78,7 @@ export async function getActiveCheckoutsAction() {
 }
 
 export async function getCheckoutWithSalesAction(id: string) {
+  await requireAccess('checkout:read', 'sales:read')
   try {
     return await checkoutController.getCheckoutWithSales(id);
   } catch (error) {
@@ -81,6 +89,7 @@ export async function getCheckoutWithSalesAction(id: string) {
 
 // Compute totals per payment method for a given checkout
 export async function getCheckoutTotalsAction(id: string) {
+  await requireAccess('checkout:read')
   try {
     // Fetch transactions linked to the checkout
     const txs = await prisma.transaction.findMany({

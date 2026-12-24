@@ -1,13 +1,14 @@
 "use server";
 
+import { requireAccess } from '@/lib/utils/guard'
 import { CreditNoteController } from "@/lib/controllers/creditNote.controller";
 import { CreditNoteStatus } from "@prisma/client";
 import type { CreditNotePageParams } from "@/lib/datasources/creditNote.datasource";
-import { accessFor, getServerPermissions } from "@/lib/utils/server-auth";
 
 const creditNoteController = new CreditNoteController();
 
 export async function getCreditNotesAction(limit = 50, offset = 0) {
+  await requireAccess('creditNotes:read')
   return creditNoteController.getAllDetailed(limit, offset);
 }
 
@@ -16,10 +17,7 @@ export async function getCreditNotesAction(limit = 50, offset = 0) {
  * The user is resolved from the session cookie on the server and must have `creditNotes:read`.
  */
 export async function getCreditNotesPageAction(params: CreditNotePageParams = {}) {
-  const permissions = await getServerPermissions();
-  if (!accessFor(permissions, "creditNotes").read) {
-    throw new Error("No tienes permisos para ver las notas de crédito.");
-  }
+  await requireAccess('creditNotes:read')
   return creditNoteController.getPageDetailed({
     page: params.page,
     pageSize: params.pageSize,
@@ -30,21 +28,27 @@ export async function getCreditNotesPageAction(params: CreditNotePageParams = {}
 }
 
 export async function getCreditNoteByIdAction(id: string) {
+  await requireAccess('creditNotes:read')
   return creditNoteController.getByIdDetailed(id);
 }
 
 export async function searchCreditNotesAction(term: string, limit = 20) {
+  await requireAccess('creditNotes:read')
   return creditNoteController.search(term, limit);
 }
 
 export async function createCreditNoteAction(data: Parameters<CreditNoteController["create"]>[0]) {
+  const actor = await requireAccess('creditNotes:create')
+  data = { ...data, issuedById: actor.id }
   return creditNoteController.create(data);
 }
 
 export async function updateCreditNoteStatusAction(id: string, status: CreditNoteStatus, reason?: string) {
+  await requireAccess('creditNotes:update')
   return creditNoteController.updateStatus(id, { status, reason });
 }
 
 export async function getSuggestedCreditNoteNumberAction(saleId: string) {
+  await requireAccess('creditNotes:create')
   return creditNoteController.getSuggestedNumberForSale(saleId);
 }

@@ -1,5 +1,6 @@
 "use server"
 
+import { requireAccess } from '@/lib/utils/guard'
 import {
   CreateSettingsData,
   UpdateSettingsData
@@ -14,6 +15,7 @@ import { restoreSecrets, sanitizeSettingRow } from '@/lib/utils/secrets';
  * Get all settings
  */
 export async function getSettingsAction() {
+  await requireAccess('settings:read')
   try {
     const result = await settingsController.getAll();
     return Array.isArray(result) ? result.map((row) => sanitizeSettingRow(row)) : [];
@@ -27,6 +29,7 @@ export async function getSettingsAction() {
  * Get settings by ID
  */
 export async function getSettingsByIdAction(id: string) {
+  await requireAccess('settings:read')
   try {
     const result = await settingsController.getById(id);
     return sanitizeSettingRow(result);
@@ -40,6 +43,7 @@ export async function getSettingsByIdAction(id: string) {
  * Get settings by name
  */
 export async function getSettingsByNameAction(name: string) {
+  await requireAccess()
   
   try {
     const result = await settingsController.getByName(name);
@@ -55,6 +59,7 @@ export async function getSettingsByNameAction(name: string) {
  * Create new settings
  */
 export async function createSettingsAction(data: CreateSettingsData) {
+  await requireAccess('settings:create', 'settings:update')
   try {
     const result = await settingsController.create(data);
     return sanitizeSettingRow(result);
@@ -68,6 +73,7 @@ export async function createSettingsAction(data: CreateSettingsData) {
  * Update settings
  */
 export async function updateSettingsAction(id: string, data: UpdateSettingsData) {
+  await requireAccess('settings:update')
   try {
     let payload = data;
     if (data.values !== undefined) {
@@ -86,6 +92,7 @@ export async function updateSettingsAction(id: string, data: UpdateSettingsData)
  * Update settings by name (convenience method)
  */
 export async function updateSettingsByNameAction(name: string, values: any) {
+  await requireAccess('settings:update')
   try {
     // First, get the settings by name to get the ID
     const existingSettings = await settingsController.getByName(name);

@@ -1,5 +1,7 @@
 'use server'
 
+import { requireAccess } from '@/lib/utils/guard'
+
 export interface RucLookupResult {
   /** RUC with check digit, e.g. "5534585-9" */
   ruc: string
@@ -22,6 +24,7 @@ const toTitleCase = (s: string) =>
  * Returns null when not found or when the service is unavailable.
  */
 export async function lookupRucAction(input: string): Promise<RucLookupResult | null> {
+  await requireAccess()
   // Accept "5534585" or "5534585-9": the service expects the RUC without check digit.
   const term = input.trim().split('-')[0].replace(/\D/g, '')
   if (term.length < 5 || term.length > 10) return null

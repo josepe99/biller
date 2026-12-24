@@ -1,3 +1,4 @@
+import { requirePageAccess } from '@/lib/utils/page-guard'
 import { getCashRegisterById } from '@/lib/actions/cashRegisterActions';
 import CashRegisterForm from './components/CashRegisterForm';
 import { notFound } from 'next/navigation';
@@ -37,6 +38,7 @@ interface CashRegister {
 }
 
 export default async function CashRegisterPage({ params }: CashRegisterPageProps) {
+  await requirePageAccess('cashRegister:read')
 	const { cashRegisterId } = await params;
 	const cashRegister: any | null = await getCashRegisterById(cashRegisterId);
 

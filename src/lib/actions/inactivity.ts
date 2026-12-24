@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAccess } from '@/lib/utils/guard'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import type { InactivityConfig } from '@/lib/constants/inactivity'
@@ -13,14 +14,12 @@ import {
 const SESSION_COOKIE_NAME = 'sessionId'
 
 export async function getInactivityConfigAction(): Promise<InactivityConfig> {
+  await requireAccess()
   return getInactivityConfig()
 }
 
 export async function updateInactivityConfigAction(values: Partial<InactivityConfig>) {
-  const cookieStore = await cookies()
-  if (!cookieStore.get(SESSION_COOKIE_NAME)?.value) {
-    return { success: false as const, error: 'No autorizado' }
-  }
+  await requireAccess('settings:update')
   try {
     const config = await saveInactivityConfig(values)
     return { success: true as const, config }

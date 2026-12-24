@@ -1,6 +1,6 @@
 // IMPORTANT: test-db must be the first import (it sets DATABASE_URL before Prisma is created).
 import { testDb } from '../helpers/test-db'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@/lib/prisma'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
 import { SaleDraftController } from '@/lib/controllers/saleDraft.controller'
@@ -9,6 +9,26 @@ import { closeOpenRegistersForUser, sweepInactivity } from '@/lib/services/inact
 import { createEdgeNode, deleteEdge } from '@/lib/sync/edge-auth'
 import { CHECKOUT_OWNED_BY_EDGE } from '@/lib/sync/ownership'
 import { makeCheckout, makeProduct, makeUser, openRegister } from '../helpers/factories'
+
+// the close action resolves the caller from the session cookie
+const jar = new Map<string, string>()
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: (name: string) => (jar.has(name) ? { value: jar.get(name)! } : undefined) }),
+}))
+
+async function loginAsCloser(userId: string) {
+  const permission = await prisma.permission.upsert({
+    where: { name: 'cashRegister:create' },
+    update: {},
+    create: { name: 'cashRegister:create', resource: 'cashRegister', action: 'create', deletedAt: null },
+  })
+  const role = await prisma.role.create({ data: { name: `closer-${userId}`, deletedAt: null } })
+  await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: permission.id, deletedAt: null } })
+  await prisma.userRoleAssignment.create({ data: { userId, roleId: role.id, deletedAt: null } })
+  const later = new Date(Date.now() + 3_600_000)
+  const session = await prisma.session.create({ data: { userId, expiresAt: later, refreshBefore: later } })
+  jar.set('sessionId', session.id)
+}
 
 beforeAll(() => testDb.setup())
 afterAll(() => testDb.teardown())
@@ -78,6 +98,7 @@ describe('closing from the cloud', () => {
     const { edgeCheckout } = await stores()
     const cashier = await makeUser()
     const register = await openRegister(edgeCheckout.id, cashier.id)
+    await loginAsCloser(cashier.id)
     await expect(closeCheckout({ id: register.id, closedById: cashier.id, finalAmounts: { cash: 0 } })).rejects.toMatchObject({
       code: CHECKOUT_OWNED_BY_EDGE,
     })
@@ -88,6 +109,7 @@ describe('closing from the cloud', () => {
     const { cloudCheckout } = await stores()
     const cashier = await makeUser()
     const register = await openRegister(cloudCheckout.id, cashier.id)
+    await loginAsCloser(cashier.id)
     await closeCheckout({ id: register.id, closedById: cashier.id, finalAmounts: { cash: 0 } })
     expect((await prisma.cashRegister.findUniqueOrThrow({ where: { id: register.id } })).status).toBe('CLOSED')
   })

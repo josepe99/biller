@@ -1,6 +1,6 @@
 'use server'
 
-import { cookies } from 'next/headers'
+import { requireAccess } from '@/lib/utils/guard'
 import {
   POS_METHODS,
   toPublicPosConfig,
@@ -10,10 +10,9 @@ import {
 } from '@/lib/constants/pos'
 import { chargeWithPos, getPosConfig } from '@/lib/services/pos/pos.service'
 
-const hasSession = async () => !!(await cookies()).get('sessionId')?.value
-
 /** What the payment dialog needs (no keys). */
 export async function getPosPublicConfigAction(): Promise<PosPublicConfig> {
+  await requireAccess()
   return toPublicPosConfig(await getPosConfig())
 }
 
@@ -23,7 +22,7 @@ export async function chargeWithPosAction(input: {
   amount: number
   invoiceNumber: string
 }): Promise<PosChargeResult> {
-  if (!(await hasSession())) return { status: 'error', message: 'No autorizado' }
+  await requireAccess('sales:create')
   if (!(POS_METHODS as readonly string[]).includes(input.method)) {
     return { status: 'error', message: 'Método no soportado por el terminal.' }
   }

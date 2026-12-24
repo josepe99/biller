@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAccess } from '@/lib/utils/guard'
 import { reportsController } from "@/lib/controllers/reports.controller";
 import type {
   DailySalesReportFilters,
@@ -33,6 +34,7 @@ type UserReportInput = Omit<UserSalesReportFilters, "status"> & {
 export async function getDailySalesReportAction(
   filters: DailyReportInput
 ): Promise<DailySalesReportRow[]> {
+  await requireAccess('reports:read')
   const { year, month, ...rest } = filters;
   return reportsController.getDailySalesReport({
     ...rest,
@@ -54,6 +56,7 @@ function normalizeStatusArray(
 export async function getSalesByProductAction(
   filters: ProductReportInput = {}
 ): Promise<ProductSalesReportRow[]> {
+  await requireAccess('reports:read')
   const { status, ...rest } = filters;
   const normalizedFilters = {
     ...rest,
@@ -65,5 +68,6 @@ export async function getSalesByProductAction(
 export async function getSalesByUserAction(
   filters: UserReportInput = {}
 ): Promise<UserSalesReportRow[]> {
+  await requireAccess('reports:read')
   return reportsController.getSalesByUser(filters);
 }

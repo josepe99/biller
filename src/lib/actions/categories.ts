@@ -1,24 +1,22 @@
 "use server"
 
+import { forbidden, requireAccess } from '@/lib/utils/guard'
 import { categoryController } from '@/lib/controllers/category.controller';
 import {
   CreateCategoryData,
   UpdateCategoryData,
   CategoryFilters
 } from '@/lib/datasources/category.datasource';
-import { AuthController } from '@/lib/controllers/auth.controller';
-
-const authController = new AuthController();
 
 /**
  * Get all categories
  */
 export async function getCategoriesAction(sessionId: string, filters: CategoryFilters = {}) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     return categoryController.getAll(filters);
   } catch (error) {
     return [];
@@ -29,11 +27,11 @@ export async function getCategoriesAction(sessionId: string, filters: CategoryFi
  * Get a category by ID
  */
 export async function getCategoryByIdAction(sessionId: string, id: string, _includeDeleted = false) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     // NOTE: the controller doesn't support `includeDeleted` yet, so the flag has no effect.
     const result = await categoryController.getById(id);
     return result;
@@ -51,11 +49,11 @@ export async function getCategoryByIdAction(sessionId: string, id: string, _incl
  * Create a new category
  */
 export async function createCategoryAction(sessionId: string, data: CreateCategoryData) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:create') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:create') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     const result = await categoryController.create(data);
     return result;
   } catch (error) {
@@ -71,11 +69,11 @@ export async function createCategoryAction(sessionId: string, data: CreateCatego
  * Update an existing category
  */
 export async function updateCategoryAction(sessionId: string, id: string, data: UpdateCategoryData) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:update') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:update') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     const result = await categoryController.update(id, data);
     return result;
   } catch (error) {
@@ -91,11 +89,11 @@ export async function updateCategoryAction(sessionId: string, id: string, data: 
  * Soft delete a category
  */
 export async function deleteCategoryAction(sessionId: string, id: string) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:delete') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:delete') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     const result = await categoryController.delete(id);
     return result;
   } catch (error) {
@@ -111,11 +109,11 @@ export async function deleteCategoryAction(sessionId: string, id: string) {
  * Restore a soft deleted category
  */
 export async function restoreCategoryAction(sessionId: string, id: string) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:update') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:update') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     const result = await categoryController.restore(id);
     return result;
   } catch (error) {
@@ -131,11 +129,11 @@ export async function restoreCategoryAction(sessionId: string, id: string) {
  * Get categories with product count
  */
 export async function getCategoriesWithProductCountAction(sessionId: string) {
+  const perms = (await requireAccess()).permissions;
+  if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
+    throw forbidden();
+  }
   try {
-    const perms = await authController.getPermissionsBySessionId(sessionId);
-    if (!perms.includes('categories:read') && !perms.includes('categories:manage')) {
-      throw new Error('Unauthorized');
-    }
     const result = await categoryController.getCategoriesWithProductCount();
     return result;
   } catch (error) {

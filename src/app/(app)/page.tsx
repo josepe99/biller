@@ -1,3 +1,4 @@
+import { requirePageAccess } from '@/lib/utils/page-guard'
 import { BillingWorkspace } from '@/components/features/billing/BillingWorkspace'
 import { CloudPosApiProvider } from '@/components/features/billing/cloud-pos-api-provider'
 import { loadBillingInitialData } from '@/lib/services/billing-page.service'
@@ -12,6 +13,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ sale?: string | string[] }>
 }) {
+  await requirePageAccess('sales:create')
   const { sale } = await searchParams
   const initial = await loadBillingInitialData(Array.isArray(sale) ? sale[0] : sale)
   return (

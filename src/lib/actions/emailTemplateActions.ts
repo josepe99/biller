@@ -1,20 +1,16 @@
 'use server'
 
-import { cookies } from 'next/headers'
+import { requireAccess } from '@/lib/utils/guard'
 import { emailTemplateController } from '@/lib/controllers/emailTemplate.controller'
-
-async function hasSession() {
-  return Boolean((await cookies()).get('sessionId')?.value)
-}
 
 /** Template by its unique name (e.g. "INVOICE"); null when it doesn't exist. */
 export async function getEmailTemplateByNameAction(name: string) {
-  if (!(await hasSession())) return null
+  await requireAccess('settings:read')
   return emailTemplateController.getByName(name)
 }
 
 export async function getEmailTemplatesAction() {
-  if (!(await hasSession())) return []
+  await requireAccess('settings:read')
   return emailTemplateController.getAll()
 }
 
@@ -24,7 +20,7 @@ export async function saveEmailTemplateAction(input: {
   text: string
   to?: string[]
 }) {
-  if (!(await hasSession())) return { success: false as const, error: 'No autorizado' }
+  await requireAccess('settings:update')
   const name = input.name?.trim()
   if (!name) return { success: false as const, error: 'El nombre es obligatorio' }
   const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

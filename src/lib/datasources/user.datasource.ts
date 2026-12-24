@@ -6,6 +6,7 @@ import { buildPage, normalizePagination, type Paginated, type PaginationParams }
 export interface CreateUserData {
   email: string
   name: string
+  lastname?: string
   password: string
   role?: UserRole
 }
@@ -66,7 +67,9 @@ export class UserDatasource {
       data: {
         email: data.email.toLowerCase(),
         name: data.name,
+        lastname: data.lastname ?? '',
         password: data.password,
+        deletedAt: null,
         role: data.role || UserRole.CASHIER,
       },
     })

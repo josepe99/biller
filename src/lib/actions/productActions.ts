@@ -1,11 +1,12 @@
 "use server"
 
+import { requireAccess } from '@/lib/utils/guard'
 import { ProductController } from '@/lib/controllers/product.controller';
 
 const productController = new ProductController();
 
-
 export async function getProductsAction(limit?: number) {
+  await requireAccess('products:read', 'sales:create')
   try {
     return productController.getAllProducts(limit);
   } catch (error) {
@@ -24,10 +25,12 @@ export type ProductsPageParams = {
 
 /** Paginated + filtered products: `{ items, totalCount, page, pageSize, totalPages }`. */
 export async function getProductsPageAction(params: ProductsPageParams = {}) {
+  await requireAccess('products:read', 'sales:create')
   return await productController.getProductsPage(params);
 }
 
 export async function getProductByIdAction(id: string) {
+  await requireAccess('products:read', 'sales:create')
   try {
     return productController.getProductById(id);
   } catch (error) {
@@ -36,6 +39,7 @@ export async function getProductByIdAction(id: string) {
 }
 
 export async function addProductAction(data: any) {
+  await requireAccess('products:create')
   try {
     const product = await productController.createProduct(data);
     return product;
@@ -46,6 +50,7 @@ export async function addProductAction(data: any) {
 }
 
 export async function editProductAction(id: string, data: any) {
+  await requireAccess('products:update')
   try {
     const product = await productController.updateProduct(id, data);
     return product;
@@ -56,6 +61,7 @@ export async function editProductAction(id: string, data: any) {
 }
 
 export async function removeProductAction(id: string) {
+  await requireAccess('products:delete')
   try {
     await productController.deleteProduct(id);
     return { success: true };
@@ -66,6 +72,7 @@ export async function removeProductAction(id: string) {
 }
 
 export async function getLowStockCountAction(threshold?: number) {
+  await requireAccess()
   try {
     const count = await productController.lowStockCount(threshold);
     return count;
@@ -77,6 +84,7 @@ export async function getLowStockCountAction(threshold?: number) {
 
 /** Exact barcode lookup. Intentionally open to any authenticated user (no permission check). */
 export async function getProductByBarcodeAction(barcode: string) {
+  await requireAccess()
   try {
     const code = barcode.trim();
     if (!code) return null;
@@ -88,6 +96,7 @@ export async function getProductByBarcodeAction(barcode: string) {
 }
 
 export async function searchProductsAction(query: string) {
+  await requireAccess('products:read', 'sales:create')
   try {
     return await productController.searchProducts(query);
   } catch (error) {

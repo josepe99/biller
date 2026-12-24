@@ -1,3 +1,4 @@
+import { requirePageAccess } from '@/lib/utils/page-guard'
 import WithdrawButtonClient from '@/components/checkout/WithdrawButtonClient'
 import { ChevronLeft } from 'lucide-react'
 import { format } from 'date-fns'
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export default async function CheckoutDetailPage({ params }: Props) {
+  await requirePageAccess('checkout:read')
   const { checkoutId } = await params
 
   const [
