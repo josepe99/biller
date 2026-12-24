@@ -99,7 +99,7 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
   }
 
   async getBySaleNumber(saleNumber: string) {
-    return await prisma.sale.findUnique({
+    return await prisma.sale.findFirst({
       where: { saleNumber, ...LIVE_SALE },
       include: {
         saleItems: { where: LIVE_ITEMS, include: { product: true } },

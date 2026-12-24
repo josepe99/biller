@@ -44,6 +44,7 @@ try {
   const session = await prisma.session.create({
     data: {
       userId: admin.id,
+      companyId: admin.companyId, // the session decides which company the pages show
       loggedAt: now,
       lastActivityAt: now,
       refreshBefore: new Date(now.getTime() + 5 * 864e5),

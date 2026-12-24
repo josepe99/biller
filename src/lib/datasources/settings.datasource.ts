@@ -47,7 +47,7 @@ export class SettingsDatasource extends BaseDatasource<'settings'> {
   }
 
   async getByName(name: string): Promise<Settings | null> {
-    const result = await this.model.findUnique({
+    const result = await this.model.findFirst({
       where: { name },
     });
     return result;

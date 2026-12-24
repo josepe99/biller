@@ -259,7 +259,7 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
     select: { id: true },
   })
   if (!block) throw new CommandRejected('NUMBER_OUT_OF_BLOCK', `El número ${p.saleNumber} no pertenece a ningún bloque reservado a este servidor.`)
-  if (await tx.sale.findUnique({ where: { saleNumber: p.saleNumber }, select: { id: true } })) {
+  if (await tx.sale.findFirst({ where: { saleNumber: p.saleNumber }, select: { id: true } })) {
     throw new CommandRejected('NUMBER_CONFLICT', `Ya existe una venta con el número ${p.saleNumber}.`)
   }
 

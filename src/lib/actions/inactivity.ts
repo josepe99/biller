@@ -2,7 +2,7 @@
 
 import { requireAccess } from '@/lib/utils/guard'
 import { cookies } from 'next/headers'
-import { prisma } from '@/lib/prisma'
+import { prisma, runAsSessionCompany } from '@/lib/prisma'
 import type { InactivityConfig } from '@/lib/constants/inactivity'
 import {
   closeOpenRegistersForUser,
@@ -32,7 +32,7 @@ export async function updateInactivityConfigAction(values: Partial<InactivityCon
 /** Heartbeat: the user is active right now. */
 export async function touchSessionAction(sessionId: string) {
   if (!sessionId) return { success: false }
-  await touchSession(sessionId)
+  await runAsSessionCompany(sessionId, () => touchSession(sessionId))
   return { success: true }
 }
 
@@ -45,7 +45,7 @@ export async function logoutForInactivityAction(sessionId?: string) {
   const id = sessionId || cookieStore.get(SESSION_COOKIE_NAME)?.value
   let closedRegisters = 0
 
-  if (id) {
+  if (id) await runAsSessionCompany(id, async () => {
     const session = await prisma.session.findUnique({ where: { id }, select: { userId: true } })
     if (session) {
       const config = await getInactivityConfig()
@@ -54,7 +54,7 @@ export async function logoutForInactivityAction(sessionId?: string) {
       }
       await prisma.session.updateMany({ where: { id }, data: { deletedAt: new Date() } })
     }
-  }
+  })
 
   cookieStore.delete(SESSION_COOKIE_NAME)
   return { success: true, closedRegisters }

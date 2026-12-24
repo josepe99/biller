@@ -7,9 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// A subscribed business. Every other record belongs to one (except the permission catalog and
+// one-time pairing codes). `companyId` is filled in by src/lib/tenant/scope.ts, never by callers;
+// the zero default marks a record written outside a company, which no company can see.
+model Company {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // User model for authentication and user management
 model User {
   id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String    @default("000000000000000000000000") @db.ObjectId
   email         String    @unique
   name          String
   lastname      String
@@ -34,13 +45,14 @@ model User {
   requestedSaleItems  SaleItem[]           @relation("SaleItemRequestedBy")
 
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Role model for defining user roles
 model Role {
   id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  name        String    @unique
+  companyId   String    @default("000000000000000000000000") @db.ObjectId
+  name        String
   description String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -50,8 +62,9 @@ model Role {
   userRoles       UserRoleAssignment[]
   rolePermissions RolePermission[]
 
+  @@unique([companyId, name])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Permission model for defining specific permissions
@@ -76,6 +89,7 @@ model Permission {
 // Junction table for User-Role many-to-many relationship
 model UserRoleAssignment {
   id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String    @default("000000000000000000000000") @db.ObjectId
   userId     String    @db.ObjectId
   roleId     String    @db.ObjectId
   assignedAt DateTime  @default(now())
@@ -92,12 +106,13 @@ model UserRoleAssignment {
   @@index([userId])
   @@index([roleId])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Junction table for Role-Permission many-to-many relationship
 model RolePermission {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String    @default("000000000000000000000000") @db.ObjectId
   roleId       String    @db.ObjectId
   permissionId String    @db.ObjectId
   grantedAt    DateTime  @default(now())
@@ -114,12 +129,13 @@ model RolePermission {
   @@index([roleId])
   @@index([permissionId])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Session model for authentication without JWT
 model Session {
   id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String    @default("000000000000000000000000") @db.ObjectId
   refreshBefore  DateTime // Session must be refreshed before this time (will be set to createdAt + 5 days in application code)
   userId         String    @db.ObjectId
   loggedAt       DateTime  @default(now()) // When the user logged in
@@ -137,16 +153,18 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@index([refreshBefore])
+  @@index([companyId])
 }
 
 // Product model for inventory management
 model Product {
   id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String       @default("000000000000000000000000") @db.ObjectId
   name        String
   description String?
   price       Float
   cost        Float?
-  barcode     String?      @unique
+  barcode     String?
   stock       Int          @default(0)
   categoryId  String?      @db.ObjectId
   discount    Int          @default(0)
@@ -161,14 +179,16 @@ model Product {
   saleItems       SaleItem[]
   creditNoteItems CreditNoteItem[]
 
+  @@unique([companyId, barcode])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Category model for product organization
 model Category {
   id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  name      String    @unique
+  companyId String    @default("000000000000000000000000") @db.ObjectId
+  name      String
   color     String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -177,14 +197,16 @@ model Category {
   // Relations
   products Product[]
 
+  @@unique([companyId, name])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Sale model for transactions
 model Sale {
   id             String     @id @default(auto()) @map("_id") @db.ObjectId
-  saleNumber     String     @unique // Invoice/Sale number in format xxx-xxx-zzzzzzz
+  companyId      String     @default("000000000000000000000000") @db.ObjectId
+  saleNumber     String // Invoice/Sale number in format xxx-xxx-zzzzzzz
   total          Float
   subtotal       Float
   tax            Float      @default(0)
@@ -208,13 +230,15 @@ model Sale {
   transactions Transaction[]
   creditNotes  CreditNote[]
 
+  @@unique([companyId, saleNumber])
   @@index([userId, createdAt]) // history modal: a user's latest sales
-  @@index([createdAt])
+  @@index([companyId, createdAt])
 }
 
 // Sale item model for individual items in a sale
 model SaleItem {
   id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String    @default("000000000000000000000000") @db.ObjectId
   quantity        Int
   unitPrice       Float // price actually charged per unit (after discount)
   total           Float
@@ -235,12 +259,15 @@ model SaleItem {
   product         Product          @relation(fields: [productId], references: [id])
   sale            Sale             @relation(fields: [saleId], references: [id])
   creditNoteItems CreditNoteItem[]
+
+  @@index([companyId])
 }
 
 // Credit Note model for managing returns and store credits
 model CreditNote {
   id               String           @id @default(auto()) @map("_id") @db.ObjectId
-  creditNoteNumber String           @unique
+  companyId        String           @default("000000000000000000000000") @db.ObjectId
+  creditNoteNumber String
   saleId           String           @db.ObjectId
   issuedById       String           @db.ObjectId
   total            Float            @default(0)
@@ -256,12 +283,14 @@ model CreditNote {
   issuedBy User             @relation(fields: [issuedById], references: [id])
   items    CreditNoteItem[]
 
+  @@unique([companyId, creditNoteNumber])
   @@index([saleId])
   @@index([issuedById])
 }
 
 model CreditNoteItem {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String    @default("000000000000000000000000") @db.ObjectId
   creditNoteId String    @db.ObjectId
   saleItemId   String?   @db.ObjectId
   productId    String    @db.ObjectId
@@ -281,16 +310,18 @@ model CreditNoteItem {
   @@index([creditNoteId])
   @@index([saleItemId])
   @@index([productId])
+  @@index([companyId])
 }
 
 // Customer model for customer management (optional)
 model Customer {
   id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String    @default("000000000000000000000000") @db.ObjectId
   name      String
   email     String?
   phone     String?
   address   String?
-  ruc       String?   @unique // Tax identification number
+  ruc       String? // Tax identification number
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -298,14 +329,16 @@ model Customer {
   // Relations
   sales Sale[]
 
+  @@unique([companyId, ruc])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Checkout model for managing multiple cash registers/checkouts
 model Checkout {
   id              String    @id @default(auto()) @map("_id") @db.ObjectId
-  name            String    @unique // e.g., "Caja 1", "Caja Principal", "Caja Express"
+  companyId       String    @default("000000000000000000000000") @db.ObjectId
+  name            String // e.g., "Caja 1", "Caja Principal", "Caja Express"
   description     String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -323,13 +356,15 @@ model Checkout {
   sourceTransactions Transaction[]  @relation("TransactionCheckoutSource")
   targetTransactions Transaction[]  @relation("TransactionCheckoutTarget")
 
+  @@unique([companyId, name])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Cash register model for tracking opening/closing sessions and cash summary
 model CashRegister {
   id         String             @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String             @default("000000000000000000000000") @db.ObjectId
   checkoutId String             @db.ObjectId
   openedById String             @db.ObjectId // User who opened the register
   closedById String?            @db.ObjectId // User who closed the register
@@ -367,7 +402,7 @@ model CashRegister {
   @@index([status])
   @@index([openedAt])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 // Enums
@@ -417,6 +452,7 @@ enum ProductUnity {
 // Modelo para transacciones de cash, tarjeta, tigo money, etc.
 model Transaction {
   id               String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String        @default("000000000000000000000000") @db.ObjectId
   paymentMethod    PaymentMethod
   movement         MovementType
   description      String?
@@ -446,6 +482,7 @@ model Transaction {
   @@index([checkoutTargetId])
   @@index([cashRegisterId])
   @@index([saleId])
+  @@index([companyId])
 }
 
 enum PaymentMethod {
@@ -470,14 +507,16 @@ enum MovementType {
 // Settings model for storing application configuration
 model Settings {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String   @unique
+  companyId   String   @default("000000000000000000000000") @db.ObjectId
+  name        String
   description String?
   values      Json
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([companyId, name])
   // sync pull cursor (updatedAt, id)
-  @@index([updatedAt])
+  @@index([companyId, updatedAt])
 }
 
 enum ConnectionType {
@@ -499,6 +538,7 @@ enum ConnectionStatus {
 /// back to the other ACTIVE connections of that type (see tryConnections).
 model Connection {
   id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String           @default("000000000000000000000000") @db.ObjectId
   type        ConnectionType
   name        String // label, unique within its type (e.g. "Gmail facturas")
   description String?
@@ -509,7 +549,7 @@ model Connection {
   updatedAt   DateTime         @updatedAt
   deletedAt   DateTime?
 
-  @@unique([type, name])
+  @@unique([companyId, type, name])
   @@index([type, isDefault])
 }
 
@@ -517,13 +557,16 @@ model Connection {
 /// `html` / `text` contain {{placeholders}} filled in when the email is built.
 model EmailTemplate {
   id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  name      String    @unique // e.g. INVOICE; this is how templates are fetched
+  companyId String    @default("000000000000000000000000") @db.ObjectId
+  name      String // e.g. INVOICE; this is how templates are fetched
   html      String
   text      String
   to        String[] // default recipients (added to the customer's email); empty when there are none
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+
+  @@unique([companyId, name])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -539,7 +582,8 @@ enum EdgeStatus {
 /// `checkoutIds` (a checkout belongs to the cloud OR to one edge, never both).
 model EdgeNode {
   id          String     @id @default(auto()) @map("_id") @db.ObjectId
-  name        String     @unique
+  companyId   String     @default("000000000000000000000000") @db.ObjectId
+  name        String
   checkoutIds String[]   @db.ObjectId
   apiKeyHash  String? // sha256 of the API key; null until the edge is paired
   status      EdgeStatus @default(ACTIVE)
@@ -550,6 +594,8 @@ model EdgeNode {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   deletedAt   DateTime?
+
+  @@unique([companyId, name])
 }
 
 /// One-time code to pair an edge. Only its hash is stored.
@@ -567,6 +613,7 @@ model EdgePairingCode {
 /// Idempotency: one row per command received from an edge. Replaying a command returns this result.
 model SyncReceipt {
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String   @default("000000000000000000000000") @db.ObjectId
   edgeId     String   @db.ObjectId
   commandId  String
   clientRef  String? // payload.clientId of the record this command created (lets later commands reference it)
@@ -580,11 +627,13 @@ model SyncReceipt {
   @@unique([edgeId, commandId])
   @@index([edgeId, clientRef])
   @@index([edgeId, status])
+  @@index([companyId])
 }
 
 /// Range of invoice numbers (sequence part) reserved to an edge for one checkout.
 model InvoiceNumberBlock {
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String   @default("000000000000000000000000") @db.ObjectId
   checkoutId String   @db.ObjectId
   edgeId     String   @db.ObjectId
   fromSeq    Int
@@ -593,14 +642,17 @@ model InvoiceNumberBlock {
 
   @@index([checkoutId, fromSeq])
   @@index([edgeId])
+  @@index([companyId])
 }
 
 /// Hard deletes of synced entities (the edge cannot see a row that no longer exists).
 model SyncTombstone {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @default("000000000000000000000000") @db.ObjectId
   entity    String
   entityId  String   @db.ObjectId
   deletedAt DateTime @default(now())
 
   @@index([deletedAt])
+  @@index([companyId])
 }

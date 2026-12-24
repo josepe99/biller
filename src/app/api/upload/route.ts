@@ -6,6 +6,7 @@ import {
   fileUrl,
   uploadImage,
 } from "@/lib/storage";
+import { currentCompanyId } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const key = await uploadImage(Buffer.from(await file.arrayBuffer()), file.type);
+    const folder = `companies/${await currentCompanyId()}/images`;
+    const key = await uploadImage(Buffer.from(await file.arrayBuffer()), file.type, folder);
     return NextResponse.json({ key, url: fileUrl(key) });
   } catch (error) {
     console.error("Upload error:", error);

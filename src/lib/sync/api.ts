@@ -1,5 +1,7 @@
 import { after } from 'next/server'
+import type { EdgeNode } from '@prisma/client'
 import { sendInvoiceEmail } from '@/lib/services/invoice-email-sender.service'
+import { runAsCompany } from '@/lib/tenant/context'
 import { authenticateEdge, pairEdge, touchEdge } from './edge-auth'
 import { clientIp, handleSync, rateLimit, readJson } from './http'
 import { reserveNumberBlock } from './number-blocks'
@@ -20,10 +22,11 @@ const EDGE_REQUESTS_PER_MINUTE = 1200
 /** Per IP, per minute, on the only unauthenticated endpoint (brute forcing pairing codes). */
 const PAIR_ATTEMPTS_PER_MINUTE = 10
 
-async function authed(request: Request) {
+/** Authenticates the local server and runs the request inside its company. */
+async function authed<T>(request: Request, work: (edge: EdgeNode) => Promise<T>): Promise<T> {
   const edge = await authenticateEdge(request.headers)
   rateLimit(`edge:${edge.id}`, EDGE_REQUESTS_PER_MINUTE, 60_000)
-  return edge
+  return runAsCompany(edge.companyId, () => work(edge))
 }
 
 /** Emails the invoice once the sale is stored; never delays or fails the sync response. */
@@ -46,14 +49,10 @@ export const syncApi = {
     }),
 
   time: (request: Request) =>
-    handleSync(async () => {
-      await authed(request)
-      return { serverTime: new Date().toISOString() }
-    }),
+    handleSync(() => authed(request, async () => ({ serverTime: new Date().toISOString() }))),
 
   pull: (request: Request) =>
-    handleSync(async () => {
-      const edge = await authed(request)
+    handleSync(() => authed(request, async (edge) => {
       const q = new URL(request.url).searchParams
       const page = await pullPage(edge, {
         entity: q.get('entity') ?? '',
@@ -62,28 +61,28 @@ export const syncApi = {
       })
       await touchEdge(edge.id, 'lastPullAt')
       return page
-    }),
+    })),
 
   numberBlocks: (request: Request) =>
-    handleSync(async () => {
-      const edge = await authed(request)
+    handleSync(() => authed(request, async (edge) => {
       const body = validateMessage<{ checkoutId: string; size: number }>('NumberBlockRequest', await readJson(request))
       return reserveNumberBlock(edge, body)
-    }),
+    })),
 
   push: (request: Request) =>
-    handleSync(async () => {
-      const edge = await authed(request)
+    handleSync(() => authed(request, async (edge) => {
       const body = validateMessage<{ commands: Command[] }>('PushRequest', await readJson(request))
+      // runs after the response, so the company has to be passed along
+      const email = (saleNumber: string) => runAsCompany(edge.companyId, () => emailInvoice(saleNumber))
       const results = await applyCommands(edge, body.commands, {
         onSaleApplied: ({ saleNumber }) => {
           try {
-            after(() => emailInvoice(saleNumber)) // runs after the response, inside Next
+            after(() => email(saleNumber)) // runs after the response, inside Next
           } catch {
-            void emailInvoice(saleNumber) // outside a Next request (tests, scripts)
+            void email(saleNumber) // outside a Next request (tests, scripts)
           }
         },
       })
       return { results }
-    }),
+    })),
 }

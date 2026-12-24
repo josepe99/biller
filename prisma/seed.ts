@@ -1,3 +1,6 @@
+import { adoptOrphanRecords, ensureFirstCompany } from '../src/lib/company/backfill'
+import { prisma, unscopedPrisma } from '../src/lib/prisma'
+import { setFallbackCompany } from '../src/lib/tenant/context'
 import { permissions } from '../src/lib/constants/permissions'
 import { DEFAULT_CONNECTION_NAME, normalizeEmailConfig } from '../src/lib/constants/connections'
 import { normalizePosConfig } from '../src/lib/constants/pos'
@@ -7,9 +10,15 @@ import {
   INVOICE_TEMPLATE_NAME,
 } from '../src/lib/constants/email-templates'
 import { hashPassword } from '../src/lib/utils/auth'
-import { PrismaClient } from '@prisma/client'
 
-const prisma = new PrismaClient()
+// Everything seeded belongs to the first company
+let companyId = ''
+
+async function useFirstCompany() {
+  companyId = await ensureFirstCompany(unscopedPrisma, 'Mi comercio')
+  await adoptOrphanRecords(unscopedPrisma, companyId) // databases from before multi-company
+  setFallbackCompany(companyId)
+}
 
 /**
  * Connections (mailbox, POS terminal...) now live in the `Connection` collection instead of the
@@ -41,7 +50,7 @@ async function migrateLegacySettingsToConnections() {
     },
   ]
   for (const item of legacy) {
-    const row = await prisma.settings.findUnique({ where: { name: item.settingName } })
+    const row = await prisma.settings.findFirst({ where: { name: item.settingName } })
     if (!row) continue
     const existing = await prisma.connection.findFirst({
       where: { type: item.type, OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] },
@@ -59,17 +68,18 @@ async function migrateLegacySettingsToConnections() {
         },
       })
     }
-    await prisma.settings.delete({ where: { name: item.settingName } })
+    await prisma.settings.delete({ where: { id: row.id } })
     console.log(`Moved settings row ${item.settingName} -> Connection ${item.type}`)
   }
 }
 
 async function main() {
+  await useFirstCompany()
   await migrateLegacySettingsToConnections()
 
   // Email templates (fetched by unique name). `update: {}` keeps edits made from the app.
   await prisma.emailTemplate.upsert({
-    where: { name: INVOICE_TEMPLATE_NAME },
+    where: { companyId_name: { companyId, name: INVOICE_TEMPLATE_NAME } },
     update: {},
     create: {
       name: INVOICE_TEMPLATE_NAME,
@@ -118,7 +128,7 @@ async function main() {
 
   // Admin Role - Full access to everything
   const adminRole = await prisma.role.upsert({
-    where: { name: 'Admin' },
+    where: { companyId_name: { companyId, name: 'Admin' } },
     update: {
       description: 'Full system administrator with complete access',
       deletedAt: null,
@@ -132,7 +142,7 @@ async function main() {
 
   // Manager Role - Most permissions except critical system management
   const managerRole = await prisma.role.upsert({
-    where: { name: 'Manager' },
+    where: { companyId_name: { companyId, name: 'Manager' } },
     update: {
       description: 'Store manager with access to daily operations and reports',
       deletedAt: null,
@@ -146,7 +156,7 @@ async function main() {
 
   // Cashier Role - Limited to sales operations
   const cashierRole = await prisma.role.upsert({
-    where: { name: 'Cashier' },
+    where: { companyId_name: { companyId, name: 'Cashier' } },
     update: {
       description: 'Point of sale operator with limited access',
       deletedAt: null,
@@ -438,7 +448,7 @@ async function main() {
       invoiceSequence: typeof checkout.invoiceSequence === 'number' && checkout.invoiceSequence !== null ? checkout.invoiceSequence : 0,
     };
     await prisma.checkout.upsert({
-      where: { name: checkout.name },
+      where: { companyId_name: { companyId, name: checkout.name } },
       update: {},
       create: safeCheckout,
     })
@@ -484,7 +494,7 @@ async function main() {
 
   for (const category of categories) {
     const createdCategory = await prisma.category.upsert({
-      where: { name: category.name },
+      where: { companyId_name: { companyId, name: category.name } },
       update: {},
       create: category,
     })
@@ -674,7 +684,7 @@ async function main() {
     const { categoryName, ...productData } = product
 
     await prisma.product.upsert({
-      where: { barcode: product.barcode },
+      where: { companyId_barcode: { companyId, barcode: product.barcode } },
       update: {},
       create: {
         ...productData,

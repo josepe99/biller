@@ -346,6 +346,12 @@ export async function createDefaultPermissions(): Promise<void> {
   }
 }
 
+/** Role of the current company by name. */
+async function findOrCreateRole(name: string, description: string) {
+  const existing = await prisma.role.findFirst({ where: { name } })
+  return existing ?? prisma.role.create({ data: { name, description, deletedAt: null } })
+}
+
 /**
  * Create default roles with permissions
  */
@@ -354,34 +360,13 @@ export async function createDefaultRoles(): Promise<void> {
   await createDefaultPermissions()
 
   // Admin role - full access
-  const adminRole = await prisma.role.upsert({
-    where: { name: 'Administrator' },
-    create: {
-      name: 'Administrator',
-      description: 'Full system access'
-    },
-    update: {}
-  })
+  const adminRole = await findOrCreateRole('Administrator', 'Full system access')
 
   // Manager role - limited admin access
-  const managerRole = await prisma.role.upsert({
-    where: { name: 'Manager' },
-    create: {
-      name: 'Manager',
-      description: 'Management access with some restrictions'
-    },
-    update: {}
-  })
+  const managerRole = await findOrCreateRole('Manager', 'Management access with some restrictions')
 
   // Cashier role - basic operations
-  const cashierRole = await prisma.role.upsert({
-    where: { name: 'Cashier' },
-    create: {
-      name: 'Cashier',
-      description: 'Basic POS operations'
-    },
-    update: {}
-  })
+  const cashierRole = await findOrCreateRole('Cashier', 'Basic POS operations')
 
   // Get all permissions
   const allPermissions = await prisma.permission.findMany()

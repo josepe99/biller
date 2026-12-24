@@ -1,5 +1,7 @@
 'use server'
 
+import { currentCompanyId } from '@/lib/prisma'
+import { runAsCompany } from '@/lib/tenant/context'
 import { requireAccess } from '@/lib/utils/guard'
 import { CustomError } from '@/lib/error/custom-error'
 import { cookies } from 'next/headers'
@@ -67,8 +69,9 @@ export async function chargeSaleDraftAction(payments: DraftPayment[]) {
   const result = await run((c) => c.charge(payments))
   if (result.ok) {
     const { saleNumber } = result.data
+    const companyId = await currentCompanyId()
     // After the response: the cashier never waits for the email, and a failed send keeps the sale
-    after(async () => {
+    after(() => runAsCompany(companyId, async () => {
       try {
         const sent = await sendInvoiceEmail(saleNumber)
         if (sent.status === 'failed') console.error(`[invoice-email] ${saleNumber} not sent:`, sent.failures)
@@ -76,7 +79,7 @@ export async function chargeSaleDraftAction(payments: DraftPayment[]) {
       } catch (error) {
         console.error(`[invoice-email] ${saleNumber} failed:`, error)
       }
-    })
+    }))
   }
   return result
 }

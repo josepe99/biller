@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { prisma } from '@/lib/prisma'
+import { unscopedPrisma } from '@/lib/prisma'
 import { CustomError } from '@/lib/error/custom-error'
 import { PermissionController } from '@/lib/controllers/permission.controller'
 
@@ -24,7 +24,7 @@ export const forbidden = () => new CustomError('No tenés permisos para esta acc
 export async function getSessionUser(): Promise<Actor | null> {
   const sessionId = (await cookies()).get('sessionId')?.value
   if (!sessionId || !/^[0-9a-f]{24}$/i.test(sessionId)) return null
-  const session = await prisma.session.findUnique({
+  const session = await unscopedPrisma.session.findUnique({
     where: { id: sessionId },
     select: { expiresAt: true, deletedAt: true, user: { select: { id: true, role: true, deletedAt: true } } },
   })

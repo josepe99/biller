@@ -9,11 +9,21 @@
  * Output is deterministic (fixed PRNG seed) except for ObjectIds and "today"'s date window.
  * Never run this against production.
  */
-import { PrismaClient, PaymentMethod, ProductUnity, SaleStatus } from '@prisma/client'
+import { adoptOrphanRecords, ensureFirstCompany } from '../src/lib/company/backfill'
+import { prisma, unscopedPrisma } from '../src/lib/prisma'
+import { setFallbackCompany } from '../src/lib/tenant/context'
+import { PaymentMethod, ProductUnity, SaleStatus } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'crypto'
 
-const prisma = new PrismaClient()
+// Everything seeded belongs to the first company
+let companyId = ''
+
+async function useFirstCompany() {
+  companyId = await ensureFirstCompany(unscopedPrisma, 'Mi comercio')
+  await adoptOrphanRecords(unscopedPrisma, companyId) // databases from before multi-company
+  setFallbackCompany(companyId)
+}
 
 const DAYS = 60
 const RESET = process.argv.includes('--reset')
@@ -360,12 +370,13 @@ const paymentKey = (pm: string) =>
 // Main
 // ---------------------------------------------------------------------------
 async function main() {
+  await useFirstCompany()
   console.log('🌱 Dev seed (Gs / PYG)...')
 
   const [adminRole, managerRole, cashierRole] = await Promise.all([
-    prisma.role.findUnique({ where: { name: 'Admin' } }),
-    prisma.role.findUnique({ where: { name: 'Manager' } }),
-    prisma.role.findUnique({ where: { name: 'Cashier' } }),
+    prisma.role.findFirst({ where: { name: 'Admin' } }),
+    prisma.role.findFirst({ where: { name: 'Manager' } }),
+    prisma.role.findFirst({ where: { name: 'Cashier' } }),
   ])
   const checkouts = await prisma.checkout.findMany({ where: { deletedAt: null }, orderBy: { name: 'asc' } })
   if (!adminRole || !managerRole || !cashierRole || checkouts.length === 0) {
@@ -413,7 +424,7 @@ async function main() {
   const categoryIds = new Map<string, string>()
   for (const cat of CATALOG) {
     const c = await prisma.category.upsert({
-      where: { name: cat.name },
+      where: { companyId_name: { companyId, name: cat.name } },
       update: { color: cat.color, deletedAt: null },
       create: { name: cat.name, color: cat.color, deletedAt: null },
     })
@@ -442,7 +453,7 @@ async function main() {
         deletedAt: null,
       }
       const p = await prisma.product.upsert({
-        where: { barcode },
+        where: { companyId_barcode: { companyId, barcode: barcode } },
         update: data,
         create: { ...data, barcode, stock: 0 },
       })
@@ -466,7 +477,7 @@ async function main() {
     rucBody += rint(900, 9000)
     const ruc = makeRuc(rucBody)
     const c = await prisma.customer.upsert({
-      where: { ruc },
+      where: { companyId_ruc: { companyId, ruc: ruc } },
       update: { deletedAt: null },
       create: {
         name: cs.name,
@@ -483,7 +494,7 @@ async function main() {
 
   // ---- Business settings ---------------------------------------------------
   await prisma.settings.upsert({
-    where: { name: 'business_setting' },
+    where: { companyId_name: { companyId, name: 'business_setting' } },
     update: {},
     create: {
       name: 'business_setting',

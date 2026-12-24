@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
 import { SaleDraftController } from '@/lib/controllers/saleDraft.controller'
 import { closeCheckout } from '@/lib/actions/cashRegisterActions'
-import { closeOpenRegistersForUser, sweepInactivity } from '@/lib/services/inactivity.service'
+import { closeOpenRegistersForUser, saveInactivityConfig, sweepInactivity } from '@/lib/services/inactivity.service'
 import { createEdgeNode, deleteEdge } from '@/lib/sync/edge-auth'
 import { CHECKOUT_OWNED_BY_EDGE } from '@/lib/sync/ownership'
 import { makeCheckout, makeProduct, makeUser, openRegister } from '../helpers/factories'
@@ -119,11 +119,7 @@ describe('the cloud inactivity sweep must not close the registers of a local edg
   const longAgo = new Date(Date.now() - 10 * 3600_000)
 
   it('sweepInactivity closes the idle cloud register and leaves the edge one open', async () => {
-    await prisma.settings.upsert({
-      where: { name: 'inactivity_setting' },
-      update: { values: { enabled: true, timeoutMinutes: 1, autoCloseCashRegister: true, warningSeconds: 0 } },
-      create: { name: 'inactivity_setting', values: { enabled: true, timeoutMinutes: 1, autoCloseCashRegister: true, warningSeconds: 0 } },
-    })
+    await saveInactivityConfig({ enabled: true, timeoutMinutes: 1, autoCloseCashRegister: true, warningSeconds: 0 })
     const { edgeCheckout, cloudCheckout } = await stores()
     const cashier = await makeUser()
     const other = await makeUser()

@@ -19,7 +19,7 @@ afterAll(() => {
   if (!linkIsUp()) restoreLink()
 })
 
-const saleInCloud = (saleNumber: string) => prisma.sale.findUnique({ where: { saleNumber }, include: { saleItems: true, transactions: true } })
+const saleInCloud = (saleNumber: string) => prisma.sale.findFirst({ where: { saleNumber }, include: { saleItems: true, transactions: true } })
 
 describe('S1 - complete online flow', () => {
   it('a sale made on the edge reaches the cloud in under 10 seconds, with the same number and totals', async () => {

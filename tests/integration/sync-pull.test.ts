@@ -125,7 +125,9 @@ describe('pull: what must never leave the cloud', () => {
       { name: 'whatever', values: {} },
     ]
     for (const s of rows) {
-      await prisma.settings.upsert({ where: { name: s.name }, update: { values: s.values }, create: s })
+      const existing = await prisma.settings.findFirst({ where: { name: s.name } })
+      if (existing) await prisma.settings.update({ where: { id: existing.id }, data: { values: s.values } })
+      else await prisma.settings.create({ data: s })
     }
     const names = (await pullAll('settings', 50)).map((r) => r.name)
     expect(names.every((n) => (SYNCED_SETTINGS as readonly string[]).includes(n))).toBe(true)

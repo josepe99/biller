@@ -30,17 +30,18 @@ export class EmailTemplateDatasource {
   async upsertByName(input: EmailTemplateInput) {
     const name = input.name.trim().toUpperCase();
     const to = (input.to ?? []).map((email) => email.trim()).filter(Boolean);
-    return prisma.emailTemplate.upsert({
-      where: { name },
-      update: { html: input.html, text: input.text, to, deletedAt: null },
-      create: { name, html: input.html, text: input.text, to, deletedAt: null },
-    });
+    const data = { html: input.html, text: input.text, to, deletedAt: null };
+    const existing = await prisma.emailTemplate.findFirst({ where: { name }, select: { id: true } });
+    return existing
+      ? prisma.emailTemplate.update({ where: { id: existing.id }, data })
+      : prisma.emailTemplate.create({ data: { name, ...data } });
   }
 
   async softDelete(name: string) {
-    return prisma.emailTemplate.update({
+    const template = await prisma.emailTemplate.findFirstOrThrow({
       where: { name: name.trim().toUpperCase() },
-      data: { deletedAt: new Date() },
+      select: { id: true },
     });
+    return prisma.emailTemplate.update({ where: { id: template.id }, data: { deletedAt: new Date() } });
   }
 }

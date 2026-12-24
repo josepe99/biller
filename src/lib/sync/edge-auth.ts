@@ -1,5 +1,6 @@
 import type { EdgeNode } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
+import { prisma, unscopedPrisma } from '@/lib/prisma'
+import { runAsCompany } from '@/lib/tenant/context'
 import { CustomError } from '@/lib/error/custom-error'
 import { SyncHttpError } from './errors'
 import { withWriteConflictRetry } from './retry'
@@ -124,6 +125,13 @@ export async function pairEdge(input: { code: string; version: string }, now = n
   if (!code || code.usedAt || code.expiresAt <= now) {
     throw new SyncHttpError(400, 'INVALID_PAIRING_CODE', 'El código de emparejamiento no es válido o ya venció.')
   }
+  const owner = await unscopedPrisma.edgeNode.findUnique({ where: { id: code.edgeId }, select: { companyId: true } })
+  if (!owner) throw new SyncHttpError(400, 'INVALID_PAIRING_CODE', 'El servidor local ya no existe.')
+
+  return runAsCompany(owner.companyId, () => completePairing(code, input.version, now))
+}
+
+async function completePairing(code: { id: string; edgeId: string }, version: string, now: Date) {
 
   const apiKey = generateApiKey()
   const edge = await prisma.$transaction(async (tx) => {
@@ -134,7 +142,7 @@ export async function pairEdge(input: { code: string; version: string }, now = n
     if (!found) throw new SyncHttpError(400, 'INVALID_PAIRING_CODE', 'El servidor local ya no existe.')
     return tx.edgeNode.update({
       where: { id: found.id },
-      data: { apiKeyHash: sha256(apiKey), status: 'ACTIVE', version: input.version, lastSeenAt: now },
+      data: { apiKeyHash: sha256(apiKey), status: 'ACTIVE', version, lastSeenAt: now },
     })
   })
 
@@ -150,7 +158,7 @@ export async function authenticateEdge(headers: Headers, now = new Date()): Prom
   const edgeId = (headers.get('x-edge-id') ?? '').trim()
   if (!bearer || !OBJECT_ID.test(edgeId)) throw new SyncHttpError(401, 'UNAUTHORIZED', 'Falta la clave del servidor local.')
 
-  const edge = await prisma.edgeNode.findFirst({ where: { id: edgeId, ...notDeleted } })
+  const edge = await unscopedPrisma.edgeNode.findFirst({ where: { id: edgeId, ...notDeleted } })
   // Same answer for "no such edge" and "wrong key": nothing to enumerate
   if (!edge?.apiKeyHash || !safeEqualHex(sha256(bearer[1]), edge.apiKeyHash)) {
     throw new SyncHttpError(401, 'UNAUTHORIZED', 'Clave de servidor local inválida.')
@@ -160,7 +168,7 @@ export async function authenticateEdge(headers: Headers, now = new Date()): Prom
   }
 
   if (!edge.lastSeenAt || now.getTime() - edge.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
-    await prisma.edgeNode.update({ where: { id: edge.id }, data: { lastSeenAt: now } })
+    await unscopedPrisma.edgeNode.update({ where: { id: edge.id }, data: { lastSeenAt: now } })
   }
   return edge
 }

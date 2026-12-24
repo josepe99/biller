@@ -57,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setAuthData = async (userData: AuthUser, sessionIdData: string) => {
   setUser(userData)
   setSessionId(sessionIdData)
+  localStorage.removeItem('business_setting') // may belong to another company
   localStorage.setItem('user', JSON.stringify(userData))
   localStorage.setItem('sessionId', sessionIdData)
   // Cargar permisos usando getPermissionsBySessionIdAction
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('sessionId')
     localStorage.removeItem('user')
     localStorage.removeItem('permissions')
+    localStorage.removeItem('business_setting')
   }
 
   const refreshAuth = async () => {

@@ -37,10 +37,15 @@ export const testDb = {
       env: { ...process.env, DATABASE_URL: url },
       stdio: 'pipe',
     })
+    // Every test works inside one default company unless it says otherwise
+    const { unscopedPrisma } = await import('@/lib/prisma')
+    const { setFallbackCompany } = await import('@/lib/tenant/context')
+    const company = await unscopedPrisma.company.create({ data: { name: 'Test company' } })
+    setFallbackCompany(company.id)
   },
   /** Drops the database and disconnects. */
   async teardown() {
-    const { prisma } = await import('@/lib/prisma')
+    const { unscopedPrisma: prisma } = await import('@/lib/prisma')
     try {
       await prisma.$runCommandRaw({ dropDatabase: 1 })
     } finally {

@@ -196,7 +196,7 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
     const fallbackNumber = `${sale.saleNumber}-NC${String(existingCount + 1).padStart(2, '0')}`;
     const creditNoteNumber = input.creditNoteNumber ?? fallbackNumber;
 
-    const numberExists = await prisma.creditNote.findUnique({
+    const numberExists = await prisma.creditNote.findFirst({
       where: { creditNoteNumber },
     });
 

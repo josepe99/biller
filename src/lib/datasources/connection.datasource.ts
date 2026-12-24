@@ -81,16 +81,17 @@ export class ConnectionDatasource {
   async upsert(input: ConnectionInput) {
     const name = input.name.trim();
     return prisma.$transaction(async (tx) => {
-      const saved = await tx.connection.upsert({
-        where: { type_name: { type: input.type, name } },
-        update: {
+      const existing = await tx.connection.findFirst({ where: { type: input.type, name }, select: { id: true } });
+      const changes = {
           description: input.description ?? null,
           config: input.config,
           ...(input.status ? { status: input.status } : {}),
           ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
           deletedAt: null,
-        },
-        create: {
+      };
+      const saved = existing
+        ? await tx.connection.update({ where: { id: existing.id }, data: changes })
+        : await tx.connection.create({ data: {
           type: input.type,
           name,
           description: input.description ?? null,
@@ -98,8 +99,7 @@ export class ConnectionDatasource {
           status: input.status ?? 'ACTIVE',
           isDefault: input.isDefault ?? false,
           deletedAt: null,
-        },
-      });
+        } });
       if (input.isDefault) {
         await tx.connection.updateMany({
           where: { type: input.type, id: { not: saved.id } },

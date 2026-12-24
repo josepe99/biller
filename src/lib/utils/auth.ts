@@ -1,11 +1,12 @@
 import type { AuthUser, Session, LoginRequest, LoginResponse } from '../types'
 import { getUserPermissions } from '../utils/permissions'
 import { SessionController } from '../controllers/session.controller'
-import { userController } from '../controllers/user.controller'
 import { getUserBySessionIdFetch } from './session-fetch'
 import { extendSessionAction } from '@/lib/actions/auth'
-import { prisma } from '../prisma'
+import { prisma, unscopedPrisma } from '../prisma'
+import { runAsCompany } from '../tenant/context'
 import bcrypt from 'bcryptjs'
+import type { User } from '@prisma/client'
 import { SESSION_DURATION_MS, SESSION_REFRESH_AFTER_MS } from '../constants/session'
 
 // Constants for security
@@ -154,12 +155,26 @@ export async function loginUser(
   try {
     const { email, password } = credentials
 
-    // Find user by email using userController
-    const user = await userController.findUserByEmail(email)
+    // Emails are unique across companies: the account decides the company
+    const user = await unscopedPrisma.user.findUnique({ where: { email: email.trim().toLowerCase() } })
 
     if (!user || user.deletedAt) {
       return { success: false, error: 'Invalid email or password' }
     }
+
+    return await runAsCompany(user.companyId, () => authenticate(user, password, userAgent, ipAddress))
+  } catch (error) {
+    console.error('Login error:', error)
+    return { success: false, error: 'An error occurred during login' }
+  }
+}
+
+async function authenticate(
+  user: User,
+  password: string,
+  userAgent?: string,
+  ipAddress?: string
+): Promise<LoginResponse> {
 
     // Check if account is locked
     if (isAccountLocked(user)) {
@@ -234,11 +249,6 @@ export async function loginUser(
       session,
       permissions
     }
-
-  } catch (error) {
-    console.error('Login error:', error)
-    return { success: false, error: 'An error occurred during login' }
-  }
 }
 
 /**

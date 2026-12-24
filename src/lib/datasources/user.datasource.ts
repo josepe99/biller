@@ -1,6 +1,6 @@
 import { User, Prisma, UserRole } from '@prisma/client'
 import { deleteWithTombstone } from '@/lib/sync/tombstones'
-import { prisma } from '@/lib/prisma'
+import { prisma, unscopedPrisma } from '@/lib/prisma'
 import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination'
 
 export interface CreateUserData {
@@ -221,7 +221,8 @@ export class UserDatasource {
    * Check if user exists by email
    */
   async existsByEmail(email: string): Promise<boolean> {
-    const user = await prisma.user.findUnique({
+    // Emails are unique across companies (login resolves the company from the email)
+    const user = await unscopedPrisma.user.findUnique({
       where: { email: email.toLowerCase() },
       select: { id: true },
     })

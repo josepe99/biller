@@ -54,7 +54,7 @@ const dateTime = new Intl.DateTimeFormat('es-PY', {
 })
 
 async function readBusiness() {
-  const row = await prisma.settings.findUnique({ where: { name: BUSINESS_SETTING_NAME } })
+  const row = await prisma.settings.findFirst({ where: { name: BUSINESS_SETTING_NAME } })
   const v = (row?.values ?? {}) as Record<string, unknown>
   const str = (key: string) => (typeof v[key] === 'string' ? (v[key] as string) : '')
   return { name: str('name'), ruc: str('ruc'), address: str('address'), phone: str('phone') }

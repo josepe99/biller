@@ -22,7 +22,9 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:dev": "tsx prisma/seed-dev.ts",
     "db:seed:dev:reset": "tsx prisma/seed-dev.ts --reset",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:migrate:multi-company": "tsx scripts/migrate-multi-company.ts",
+    "company:create": "tsx scripts/create-company.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",
