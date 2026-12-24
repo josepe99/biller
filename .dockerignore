@@ -6,6 +6,5 @@ node_modules
 !.env.example
 *.log
 docs
-scripts
 Dockerfile*
 docker-compose*.yml

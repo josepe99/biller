@@ -97,7 +97,7 @@ services:
     # on the host (Windows/macOS/WSL or Linux) are picked up without rebuilding the image.
     # node_modules lives in a named volume, so it is re-synced here whenever package-lock.json
     # changes (otherwise newly added dependencies would be missing until the volume is removed).
-    # Then: sync schema + seed (both idempotent; the dev seed skips sales history once it exists,
+    # Then: upgrade data and schema + seed (all idempotent; the dev seed skips sales history once it exists,
     # use `npm run db:seed:dev:reset` to regenerate) and start `next dev`.
     command:
       - sh
@@ -111,7 +111,7 @@ services:
           lock_hash > node_modules/.lock-hash
         fi
         npx prisma generate
-        npx prisma db push --skip-generate
+        npm run db:upgrade
         npm run db:seed
         npm run db:seed:dev
         exec npm run dev -- -H 0.0.0.0

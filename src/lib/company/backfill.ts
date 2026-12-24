@@ -5,18 +5,43 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { GLOBAL_MODELS } from '../tenant/scope'
 
+const tenantModels = () => Prisma.dmmf.datamodel.models.filter((model) => !GLOBAL_MODELS.has(model.name))
+
+const WITHOUT_COMPANY = { companyId: { $exists: false } }
+
 export async function adoptOrphanRecords(client: PrismaClient, companyId: string): Promise<Record<string, number>> {
   const adopted: Record<string, number> = {}
-  for (const model of Prisma.dmmf.datamodel.models) {
-    if (GLOBAL_MODELS.has(model.name)) continue
+  for (const model of tenantModels()) {
     // Raw update: it must not bump `updatedAt`, which local servers use as their sync cursor
     const result = (await client.$runCommandRaw({
       update: model.dbName ?? model.name,
-      updates: [{ q: { companyId: { $exists: false } }, u: { $set: { companyId: { $oid: companyId } } }, multi: true }],
+      updates: [{ q: WITHOUT_COMPANY, u: { $set: { companyId: { $oid: companyId } } }, multi: true }],
     })) as { nModified?: number }
     if (result.nModified) adopted[model.name] = result.nModified
   }
   return adopted
+}
+
+async function hasOrphanRecords(client: PrismaClient): Promise<boolean> {
+  for (const model of tenantModels()) {
+    const result = (await client.$runCommandRaw({
+      count: model.dbName ?? model.name,
+      query: WITHOUT_COMPANY,
+      limit: 1,
+    })) as { n?: number }
+    if (result.n) return true
+  }
+  return false
+}
+
+/**
+ * Upgrade step, safe to run on every start: a fresh or already migrated database is left untouched
+ * (no empty company is created).
+ */
+export async function moveToMultiCompany(client: PrismaClient, name: string) {
+  if (!(await hasOrphanRecords(client))) return { companyId: null, adopted: {} }
+  const companyId = await ensureFirstCompany(client, name)
+  return { companyId, adopted: await adoptOrphanRecords(client, companyId) }
 }
 
 /** The oldest company, created if the database has none. */

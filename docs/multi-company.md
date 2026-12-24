@@ -23,13 +23,19 @@ npm run company:create -- "Store name" admin@store.com "Name" "Lastname"
 
 ## Upgrading an existing single-company database
 
-Back it up first, then:
+Back it up first. Both Docker stacks upgrade on their own when started
+(`docker compose up -d --build`). Without Docker:
 
 ```sh
-npm run db:migrate:multi-company -- "Store name"   # gives every record to one company
-npm run db:push -- --accept-data-loss              # replaces the global unique indexes
+npm run db:upgrade
 ```
 
-The flag is needed because the unique indexes change; no records are removed.
+It gives every record without a company to the first company (`Mi comercio` if there is none;
+to choose the name, run `npm run db:migrate:multi-company -- "Store name"` first) and then
+replaces the global unique indexes. Running it again changes nothing.
+
+`db:upgrade` passes `--accept-data-loss` because Prisma requires it when unique indexes change.
+On MongoDB, `prisma db push` does not remove documents.
+
 Images uploaded before the upgrade must be uploaded again (the business logo), since files are
 now stored under `companies/<companyId>/`.

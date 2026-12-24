@@ -24,6 +24,7 @@
     "db:seed:dev:reset": "tsx prisma/seed-dev.ts --reset",
     "db:studio": "prisma studio",
     "db:migrate:multi-company": "tsx scripts/migrate-multi-company.ts",
+    "db:upgrade": "npm run db:migrate:multi-company && prisma db push --skip-generate --accept-data-loss",
     "company:create": "tsx scripts/create-company.ts"
   },
   "dependencies": {

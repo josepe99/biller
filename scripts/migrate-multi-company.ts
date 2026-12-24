@@ -1,18 +1,18 @@
 /**
  * One-off move of an existing single-company database to multi-company:
- *   npm run db:migrate:multi-company -- "Store name"   (then: npm run db:push)
+ *   npm run db:migrate:multi-company -- "Store name"
  * Every record without a company goes to the oldest company (created if there is none).
+ * `npm run db:upgrade` runs this and then updates the indexes.
  */
 import { PrismaClient } from '@prisma/client'
-import { adoptOrphanRecords, ensureFirstCompany } from '../src/lib/company/backfill'
+import { moveToMultiCompany } from '../src/lib/company/backfill'
 
 const prisma = new PrismaClient()
 
 async function main() {
-  const companyId = await ensureFirstCompany(prisma, process.argv[2] ?? 'Mi comercio')
-  const adopted = await adoptOrphanRecords(prisma, companyId)
+  const { companyId, adopted } = await moveToMultiCompany(prisma, process.argv[2] ?? 'Mi comercio')
+  if (!companyId) return console.log('Nothing to move: every record already has a company.')
   console.log(`Company ${companyId}. Records moved:`, adopted)
-  console.log('Now run `npm run db:push` to create the per-company indexes.')
 }
 
 main()

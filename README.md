@@ -87,6 +87,7 @@ only `.env.example`.
 | `npm run typecheck` | Run `tsc --noEmit` |
 | `npm run db:generate` | Generate the Prisma client |
 | `npm run db:push` | Push the schema to MongoDB |
+| `npm run db:upgrade` | Upgrade existing data and indexes (safe to repeat) |
 | `npm run db:seed` | Seed permissions, roles, users and checkouts |
 | `npm run db:studio` | Open Prisma Studio |
 
