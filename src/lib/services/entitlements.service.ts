@@ -4,19 +4,24 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { currentCompanyId, prisma } from '@/lib/prisma'
-import { DEFAULT_PLANS, entitlementsOf, type Entitlements } from '@/lib/plans/plans'
-import { notInPlan, subscriptionCancelled, userLimitReached } from '@/lib/plans/errors'
+import { DEFAULT_PLANS, entitlementsOf, monthlyChargeGs, type Entitlements, type PlanDefinition } from '@/lib/plans/plans'
+import { extraUserConfirmation, notInPlan, subscriptionCancelled, userLimitReached } from '@/lib/plans/errors'
 
 export { ensurePlans } from '@/lib/plans/ensure-plans'
 
-export async function getEntitlements(): Promise<Entitlements> {
+async function currentPlan() {
   const company = await prisma.company.findUniqueOrThrow({
     where: { id: await currentCompanyId() },
-    select: { planCode: true, subscriptionStatus: true, extraUsers: true },
+    select: { planCode: true, subscriptionStatus: true },
   })
   const stored = await prisma.plan.findFirst({ where: { code: company.planCode } })
   // An unknown plan code gets the smallest plan
-  const plan = stored ?? DEFAULT_PLANS.find((p) => p.code === company.planCode) ?? DEFAULT_PLANS[0]
+  const plan: PlanDefinition = stored ?? DEFAULT_PLANS.find((p) => p.code === company.planCode) ?? DEFAULT_PLANS[0]
+  return { plan, company }
+}
+
+export async function getEntitlements(): Promise<Entitlements> {
+  const { plan, company } = await currentPlan()
   return entitlementsOf(plan, company)
 }
 
@@ -30,19 +35,43 @@ export async function requireActiveSubscription(): Promise<void> {
 
 const isWriteConflict = (error: unknown) => (error as { code?: string })?.code === 'P2034'
 
+export interface SeatOptions {
+  /** The person adding the user accepted the monthly charge for a user above the included ones */
+  acceptExtraCharge?: boolean
+}
+
 /**
- * Runs `work` (which adds one active user) only if the plan has room. Every seat change writes the
+ * Runs `work` (which adds one active user) if the plan allows it. Every seat change writes the
  * company record first, so concurrent ones conflict and are retried instead of both counting the
  * same free seat.
+ *
+ * `Company.extraUsers` keeps the highest number of extra users reached since the last payment and
+ * `Company.nextChargeGs` the amount that includes them (see `lib/plans/billing.ts`).
  */
-export async function withUserSeat<T>(work: (tx: PrismaClient) => Promise<T>): Promise<T> {
+export async function withUserSeat<T>(work: (tx: PrismaClient) => Promise<T>, options: SeatOptions = {}): Promise<T> {
   const companyId = await currentCompanyId()
   for (let attempt = 1; ; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
-        await tx.company.update({ where: { id: companyId }, data: { seatLock: { increment: 1 } } })
-        const { userLimit } = await getEntitlements()
-        if ((await tx.user.count({ where: { deletedAt: null } })) >= userLimit) throw userLimitReached(userLimit)
+        const company = await tx.company.update({
+          where: { id: companyId },
+          data: { seatLock: { increment: 1 } },
+          select: { extraUsers: true },
+        })
+        const { plan } = await currentPlan()
+        const { includedUsers, extraUserPriceGs } = plan
+        const used = await tx.user.count({ where: { deletedAt: null } })
+        if (used >= includedUsers) {
+          if (extraUserPriceGs === null) throw userLimitReached(includedUsers)
+          if (options.acceptExtraCharge !== true) throw extraUserConfirmation(includedUsers, extraUserPriceGs)
+          const extraUsers = used + 1 - includedUsers
+          if (extraUsers > company.extraUsers) {
+            await tx.company.update({
+              where: { id: companyId },
+              data: { extraUsers, nextChargeGs: monthlyChargeGs(plan, extraUsers) },
+            })
+          }
+        }
         return work(tx as PrismaClient)
       })
     } catch (error) {

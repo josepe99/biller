@@ -25,7 +25,8 @@
     "db:studio": "prisma studio",
     "db:migrate:multi-company": "tsx scripts/migrate-multi-company.ts",
     "db:upgrade": "npm run db:migrate:multi-company && prisma db push --skip-generate --accept-data-loss",
-    "company:create": "tsx scripts/create-company.ts"
+    "company:create": "tsx scripts/create-company.ts",
+    "billing": "tsx scripts/billing.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

@@ -14,7 +14,8 @@ Price, included users, extra user price, e-invoice quota, overage price and feat
 |---|---|
 | `planCode` | `EMPRENDEDOR`, `NEGOCIO`, `NEGOCIO_PRO` |
 | `subscriptionStatus` | `ACTIVE`; anything else is treated as cancelled |
-| `extraUsers` | paid users above the plan (only where the plan sells them) |
+| `extraUsers` | highest number of users above the plan since the last payment (filled by the app) |
+| `nextChargeGs` | amount of the next payment: plan price plus extra users (filled by the app) |
 
 ```js
 db.Company.updateOne({ name: 'Store' }, { $set: { subscriptionStatus: 'CANCELLED' } })
@@ -22,10 +23,24 @@ db.Company.updateOne({ name: 'Store' }, { $set: { subscriptionStatus: 'CANCELLED
 
 Changes apply on the next request.
 
+## What to collect
+
+```sh
+npm run billing                      # plan, users and amount of the next payment per company
+npm run billing -- paid <companyId>  # after collecting
+```
+
+With Docker: `docker compose run --rm init npm run billing`. The same amount is in
+`Company.nextChargeGs`. Running `billing` recalculates it, so run it after editing a price or a
+plan by hand. After `paid`, only the extra users still active are charged.
+
 ## Rules
 
-- **User limit:** active users only. Creating or reactivating a user over the limit is refused.
-  After a downgrade nobody is deactivated automatically.
+- **Included users:** active users only. Where the plan does not sell extra users, creating or
+  reactivating one over the limit is refused. After a downgrade nobody is deactivated.
+- **Extra users (Negocio):** anyone allowed to create users can add them after accepting the
+  warning that they are charged in the next monthly payment. Deactivating one does not remove it
+  from the pending payment.
 - **Cancelled:** signing in, reading and exporting work; changes are refused. Work that runs
   without a user session (pending deliveries, sales synced by a local server) still runs.
 - **Fixed roles:** plans without `customRoles` cannot create or edit roles.

@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_PLANS, entitlementsOf, type PlanDefinition } from '@/lib/plans/plans'
 
 const plan = (code: string) => DEFAULT_PLANS.find((p) => p.code === code) as PlanDefinition
-const company = (over: { subscriptionStatus?: string; extraUsers?: number } = {}) => ({
+const company = (over: { subscriptionStatus?: string } = {}) => ({
   subscriptionStatus: 'ACTIVE',
-  extraUsers: 0,
   ...over,
 })
 
@@ -27,13 +26,11 @@ describe('entitlementsOf', () => {
     })
   })
 
-  it('adds paid extra users only where the plan sells them', () => {
-    expect(entitlementsOf(plan('NEGOCIO'), company({ extraUsers: 2 })).userLimit).toBe(7)
-    expect(entitlementsOf(plan('EMPRENDEDOR'), company({ extraUsers: 2 })).userLimit).toBe(3)
-  })
-
-  it('ignores a negative extra user count', () => {
-    expect(entitlementsOf(plan('NEGOCIO'), company({ extraUsers: -4 })).userLimit).toBe(5)
+  it('has a hard user limit only where the plan does not sell extra users', () => {
+    expect(entitlementsOf(plan('EMPRENDEDOR'), company())).toMatchObject({ userLimit: 3, extraUserPriceGs: null })
+    expect(entitlementsOf(plan('NEGOCIO'), company())).toMatchObject({
+      includedUsers: 5, userLimit: null, extraUserPriceGs: 15_000,
+    })
   })
 
   it('is active only when the status says so', () => {

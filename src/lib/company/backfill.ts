@@ -44,6 +44,8 @@ async function backfillSubscriptions(client: PrismaClient): Promise<void> {
         u: { $set: { planCode: 'NEGOCIO_PRO', subscriptionStatus: 'ACTIVE', extraUsers: 0, seatLock: 0 } },
         multi: true,
       },
+      // `db:upgrade` recalculates it right after
+      { q: { nextChargeGs: { $exists: false } }, u: { $set: { nextChargeGs: 0 } }, multi: true },
     ],
   })
 }

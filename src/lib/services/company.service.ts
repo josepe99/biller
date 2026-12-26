@@ -9,7 +9,7 @@ import {
 } from '@/lib/constants/email-templates'
 import { hashPassword } from '@/lib/utils/auth'
 import { CustomError } from '@/lib/error/custom-error'
-import { PLAN_CODES, type PlanCode } from '@/lib/plans/plans'
+import { DEFAULT_PLANS, PLAN_CODES, type PlanCode } from '@/lib/plans/plans'
 
 export interface NewCompany {
   name: string
@@ -50,7 +50,16 @@ export async function provisionCompany(input: NewCompany): Promise<{ companyId: 
   }
   const catalog = await unscopedPrisma.permission.findMany({ where: { deletedAt: null } })
 
-  const { id: companyId } = await unscopedPrisma.company.create({ data: { name, planCode }, select: { id: true } })
+  const { id: companyId } = await unscopedPrisma.company.create({
+    data: {
+      name,
+      planCode,
+      nextChargeGs:
+        (await unscopedPrisma.plan.findFirst({ where: { code: planCode } }))?.priceGs ??
+        DEFAULT_PLANS.find((p) => p.code === planCode)!.priceGs,
+    },
+    select: { id: true },
+  })
   return runAsCompany(companyId, async () => {
     const roles: Record<string, string> = {}
     for (const role of DEFAULT_ROLES) {

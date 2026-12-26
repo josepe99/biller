@@ -5,14 +5,15 @@ import { hashPassword } from '@/lib/utils/auth'
 import type { UserResponse } from '@/lib/controllers/user.controller'
 import { can, forbidden, requireAccess } from '@/lib/utils/guard'
 import { userController } from '@/lib/controllers/user.controller'
+import type { SeatOptions } from '@/lib/services/entitlements.service'
 import { CreateUserData, UpdateUserData, UserFilters, UserPageParams, UserSelectFields } from '@/lib/datasources/user.datasource'
 
 // CREATE
-export async function createUserAction(data: CreateUserData) {
+export async function createUserAction(data: CreateUserData, seat?: SeatOptions) {
   const actor = await requireAccess('users:create')
   await assertCanManageUser(actor, undefined, data.role)
   const password = data.password ? await hashPassword(data.password) : data.password
-  return withoutPassword(await userController.create({ ...data, password }))
+  return withoutPassword(await userController.create({ ...data, password }, seat))
 }
 
 // READ ALL
@@ -64,9 +65,9 @@ export async function softDeleteUserAction(id: string) {
 }
 
 // RESTORE
-export async function restoreUserAction(id: string) {
+export async function restoreUserAction(id: string, seat?: SeatOptions) {
   await assertCanManageUser(await requireAccess('users:update'), id)
-  return withoutPassword(await userController.restore(id))
+  return withoutPassword(await userController.restore(id, seat))
 }
 
 /** Password hashes never leave the server. */

@@ -17,6 +17,7 @@ import {
 } from "@/lib/actions/userActions";
 import { UsersTableSection } from "@/components/features/admin/users/users-table-section";
 import { UserDeleteDialog } from "@/components/features/admin/users/user-delete-dialog";
+import { ExtraUserDialog } from "@/components/features/admin/users/extra-user-dialog";
 import { UsersHeaderAction } from "@/components/features/admin/users/users-header";
 import { AdminListPage } from "@/components/features/admin/shared/admin-list-page";
 import { AdminFilterTabs } from "@/components/features/admin/shared/components/admin-filter-tabs";
@@ -77,6 +78,40 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
   };
   const [userToDelete, setUserToDelete] = useState<UserListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // A create or reactivate waiting for the user to accept the extra charge
+  const [extraCharge, setExtraCharge] = useState<{ message: string; retry: () => Promise<void> } | null>(null);
+  const [isAccepting, setIsAccepting] = useState(false);
+
+  /** Runs a seat-taking action; asks for confirmation when it would cost extra. True when saved. */
+  const takeSeat = async (
+    run: (acceptExtraCharge: boolean) => Promise<{ success: boolean; error?: string; code?: string }>,
+    failureTitle: string,
+    onSaved: () => void,
+    acceptExtraCharge = false,
+  ): Promise<void> => {
+    const result = await run(acceptExtraCharge);
+    if (result.success) return onSaved();
+    if (result.code === "EXTRA_USER_CONFIRMATION_REQUIRED" && result.error) {
+      handleModalChange(false);
+      setExtraCharge({ message: result.error, retry: () => takeSeat(run, failureTitle, onSaved, true) });
+      return;
+    }
+    setError(result.error ?? failureTitle);
+    toast({ variant: "destructive", title: failureTitle, description: result.error });
+  };
+
+  const handleAcceptCharge = async () => {
+    if (!extraCharge) return;
+    setIsAccepting(true);
+    try {
+      await extraCharge.retry();
+    } catch {
+      toast({ variant: "destructive", title: "No se pudo guardar el usuario" });
+    } finally {
+      setExtraCharge(null);
+      setIsAccepting(false);
+    }
+  };
 
   // Re-render the server page so the current page, counts and filters stay in sync
   const refreshUsers = () => {
@@ -119,6 +154,9 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
           role: role as UserRole,
         });
         if (!updated) throw new Error("update rejected");
+        refreshUsers();
+        handleModalChange(false);
+        toast({ title: "Usuario actualizado", description: name });
       } else {
         if (!canCreate) {
           setError("No tienes permisos para crear usuarios.");
@@ -130,22 +168,17 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
           return;
         }
 
-        const created = await createUserAction({
-          name,
-          email,
-          password,
-          role: role as UserRole,
-        });
-        if (!created.success) {
-          setError(created.error ?? "Error al guardar el usuario.");
-          toast({ variant: "destructive", title: "No se pudo guardar el usuario", description: created.error });
-          return;
-        }
+        await takeSeat(
+          (acceptExtraCharge) =>
+            createUserAction({ name, email, password, role: role as UserRole }, { acceptExtraCharge }),
+          "No se pudo guardar el usuario",
+          () => {
+            refreshUsers();
+            handleModalChange(false);
+            toast({ title: "Usuario creado", description: name });
+          },
+        );
       }
-
-      refreshUsers();
-      handleModalChange(false);
-      toast({ title: editingUser ? "Usuario actualizado" : "Usuario creado", description: name });
     } catch {
       setError("Error al guardar el usuario.");
       toast({ variant: "destructive", title: "No se pudo guardar el usuario" });
@@ -163,14 +196,14 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
       return;
     }
     try {
-      const restored = await restoreUserAction(user.id);
-      if (!restored.success) {
-        setError(restored.error ?? "Error al reactivar el usuario.");
-        toast({ variant: "destructive", title: "No se pudo reactivar el usuario", description: restored.error });
-        return;
-      }
-      refreshUsers();
-      toast({ title: "Usuario reactivado", description: user.name });
+      await takeSeat(
+        (acceptExtraCharge) => restoreUserAction(user.id, { acceptExtraCharge }),
+        "No se pudo reactivar el usuario",
+        () => {
+          refreshUsers();
+          toast({ title: "Usuario reactivado", description: user.name });
+        },
+      );
     } catch {
       setError("Error al reactivar el usuario.");
       toast({ variant: "destructive", title: "No se pudo reactivar el usuario" });
@@ -241,6 +274,12 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
         roles={roles}
         editingUser={editingUser}
         onSubmit={handleSubmitUser}
+      />
+      <ExtraUserDialog
+        message={extraCharge?.message ?? null}
+        isSaving={isAccepting}
+        onCancel={() => setExtraCharge(null)}
+        onConfirm={handleAcceptCharge}
       />
       <UserDeleteDialog
         open={isDeleteDialogOpen}

@@ -27,6 +27,7 @@ import { runAsCompany, setFallbackCompany } from '@/lib/tenant/context'
 import { provisionCompany } from '@/lib/services/company.service'
 import { moveToMultiCompany } from '@/lib/company/backfill'
 import { ensurePlans } from '@/lib/services/entitlements.service'
+import { listCharges, markPaid } from '@/lib/plans/billing'
 import { loginAction } from '@/lib/actions/auth'
 import { createUserAction, restoreUserAction, softDeleteUserAction } from '@/lib/actions/userActions'
 import { createRoleAction, updateRoleAction } from '@/lib/actions/roleActions'
@@ -50,8 +51,16 @@ async function makeCompany(plan?: 'EMPRENDEDOR' | 'NEGOCIO' | 'NEGOCIO_PRO') {
   return { id, email }
 }
 
-const addUser = () =>
-  createUserAction({ email: `staff${++sequence}@test.local`, name: 'Staff', password: 'secret-123' })
+const addUser = (acceptExtraCharge?: boolean) =>
+  createUserAction(
+    { email: `staff${++sequence}@test.local`, name: 'Staff', password: 'secret-123' },
+    { acceptExtraCharge },
+  )
+
+const idOf = (response: Awaited<ReturnType<typeof addUser>>) => (response.data as { id: string }).id
+
+const extraUsersOf = (id: string) =>
+  unscopedPrisma.company.findUniqueOrThrow({ where: { id } }).then((c) => c.extraUsers)
 
 const activeUsers = (companyId: string) =>
   unscopedPrisma.user.count({ where: { companyId, deletedAt: null } })
@@ -82,7 +91,7 @@ describe('user limit', () => {
     const company = await makeCompany()
     await addUser()
     const second = await addUser()
-    const secondId = (second.data as { id: string }).id
+    const secondId = idOf(second)
 
     await softDeleteUserAction(secondId)
     expect((await addUser()).success).toBe(true)
@@ -101,15 +110,44 @@ describe('user limit', () => {
     expect(await activeUsers(company.id)).toBe(3)
   })
 
-  it('adds the extra users of a Negocio subscription', async () => {
+  it('does not let Emprendedor buy more by accepting a charge', async () => {
+    const company = await makeCompany()
+    await addUser()
+    await addUser()
+
+    expect((await addUser(true)).success).toBe(false)
+    expect(await activeUsers(company.id)).toBe(3)
+  })
+
+  it('asks Negocio to accept the charge before adding a user above the included ones', async () => {
     const company = await makeCompany('NEGOCIO')
     for (let i = 0; i < 4; i++) expect((await addUser()).success).toBe(true)
-    expect((await addUser()).success).toBe(false)
 
-    await setCompany(company.id, { extraUsers: 1 })
+    const refused = await addUser()
+    expect(refused).toMatchObject({
+      success: false,
+      code: 'EXTRA_USER_CONFIRMATION_REQUIRED',
+      error: expect.stringMatching(/15\.000/),
+    })
+    expect(await activeUsers(company.id)).toBe(5)
 
-    expect((await addUser()).success).toBe(true)
+    expect((await addUser(true)).success).toBe(true)
     expect(await activeUsers(company.id)).toBe(6)
+    expect(await extraUsersOf(company.id)).toBe(1)
+  })
+
+  it('keeps the highest number of extra users for billing, and asks again on restore', async () => {
+    const company = await makeCompany('NEGOCIO')
+    for (let i = 0; i < 4; i++) await addUser()
+    const extra = idOf(await addUser(true))
+
+    await softDeleteUserAction(extra)
+    expect(await extraUsersOf(company.id)).toBe(1)
+    await addUser()
+    expect(await restoreUserAction(extra)).toMatchObject({ success: false, code: 'EXTRA_USER_CONFIRMATION_REQUIRED' })
+
+    expect((await restoreUserAction(extra, { acceptExtraCharge: true })).success).toBe(true)
+    expect(await extraUsersOf(company.id)).toBe(1)
   })
 
   it('takes the limit from the stored plan, so changing it needs no code', async () => {
@@ -121,6 +159,39 @@ describe('user limit', () => {
     expect((await addUser()).success).toBe(true)
 
     await unscopedPrisma.plan.update({ where: { code: 'EMPRENDEDOR' }, data: { includedUsers: 3 } })
+  })
+})
+
+describe('amount to collect', () => {
+  const chargeOf = (id: string) =>
+    unscopedPrisma.company.findUniqueOrThrow({ where: { id } }).then((c) => c.nextChargeGs)
+
+  it('adds each accepted extra user to the company, until it is paid', async () => {
+    const company = await makeCompany('NEGOCIO')
+    expect(await chargeOf(company.id)).toBe(299_000)
+
+    for (let i = 0; i < 4; i++) await addUser()
+    const extra = idOf(await addUser(true))
+    expect(await chargeOf(company.id)).toBe(314_000)
+    await addUser(true)
+    expect(await chargeOf(company.id)).toBe(329_000)
+
+    await softDeleteUserAction(extra)
+    expect(await chargeOf(company.id)).toBe(329_000)
+
+    await markPaid(unscopedPrisma, company.id)
+    expect(await chargeOf(company.id)).toBe(314_000)
+  })
+
+  it('lists what every company owes with the current prices', async () => {
+    const company = await makeCompany('EMPRENDEDOR')
+    await unscopedPrisma.plan.update({ where: { code: 'EMPRENDEDOR' }, data: { priceGs: 160_000 } })
+
+    const row = (await listCharges(unscopedPrisma)).find((r) => r.id === company.id)
+
+    expect(row).toMatchObject({ plan: 'EMPRENDEDOR', activeUsers: 1, extraUsers: 0, nextChargeGs: 160_000 })
+    expect(await chargeOf(company.id)).toBe(160_000)
+    await unscopedPrisma.plan.update({ where: { code: 'EMPRENDEDOR' }, data: { priceGs: 149_000 } })
   })
 })
 

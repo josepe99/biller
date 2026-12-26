@@ -30,14 +30,21 @@ export const PLAN_CODES = DEFAULT_PLANS.map((plan) => plan.code)
 /** Anything other than ACTIVE is treated as cancelled, so a typo in the database never grants access. */
 export const isActiveStatus = (status: string) => status.trim().toUpperCase() === 'ACTIVE'
 
+/** Plan price plus the extra users, where the plan sells them. */
+export const monthlyChargeGs = (plan: PlanDefinition, extraUsers: number) =>
+  plan.priceGs + (plan.extraUserPriceGs ?? 0) * Math.max(0, extraUsers)
+
 /** What one company may do: its plan plus its own subscription. */
-export function entitlementsOf(plan: PlanDefinition, company: { subscriptionStatus: string; extraUsers: number }) {
-  const extraUsers = plan.extraUserPriceGs === null ? 0 : Math.max(0, company.extraUsers)
+export function entitlementsOf(plan: PlanDefinition, company: { subscriptionStatus: string }) {
   return {
     planCode: plan.code,
     planName: plan.name,
     active: isActiveStatus(company.subscriptionStatus),
-    userLimit: plan.includedUsers + extraUsers,
+    priceGs: plan.priceGs,
+    includedUsers: plan.includedUsers,
+    extraUserPriceGs: plan.extraUserPriceGs,
+    /** null = no limit: users above the included ones are charged */
+    userLimit: plan.extraUserPriceGs === null ? plan.includedUsers : null,
     customRoles: plan.customRoles,
     fullReports: plan.fullReports,
     mcp: plan.mcp,
