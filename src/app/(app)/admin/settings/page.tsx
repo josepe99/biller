@@ -1,4 +1,8 @@
 import { SettingsPageClient } from "@/components/features/admin/settings/settings-page-client";
+import { McpSection } from "@/components/features/admin/settings/mcp-section";
+import { getMcpOverviewAction } from "@/lib/actions/mcpActions";
+import { getEntitlements } from "@/lib/services/entitlements.service";
+import { getSessionUser } from "@/lib/utils/guard";
 import { getSettingsAction } from "@/lib/actions/settingActions";
 import { getConnectionsAction } from "@/lib/actions/connectionActions";
 import { getInactivityConfig } from "@/lib/services/inactivity.service";
@@ -17,12 +21,19 @@ export default async function SettingsPage() {
     canRead ? getConnectionsAction() : [],
   ]);
 
+  // AI queries: only for admins of a plan that includes them
+  const isAdmin = (await getSessionUser())?.role === "ADMIN";
+  const mcp = isAdmin && (await getEntitlements()).mcp ? await getMcpOverviewAction() : null;
+
   return (
-    <SettingsPageClient
-      initialSettings={settings}
-      initialConnections={connections}
-      permissions={permissions}
-      initialInactivity={inactivity}
-    />
+    <>
+      <SettingsPageClient
+        initialSettings={settings}
+        initialConnections={connections}
+        permissions={permissions}
+        initialInactivity={inactivity}
+      />
+      {mcp && <McpSection initial={mcp} />}
+    </>
   );
 }

@@ -7,7 +7,9 @@ const publicRoutes = [
   '/unauthorized',
   // Local edge servers authenticate with an API key (Bearer + X-Edge-Id), not with a session cookie;
   // every /api/sync route checks it itself (src/lib/sync/edge-auth.ts).
-  '/api/sync'
+  '/api/sync',
+  // AI clients authenticate with a personal key (Bearer), checked by the route (src/lib/mcp).
+  '/api/mcp'
 ]
 
 export async function middleware(request: NextRequest) {

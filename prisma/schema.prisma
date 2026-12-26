@@ -72,6 +72,33 @@ model PosCharge {
   @@unique([companyId, saleId, method, amount, slot])
 }
 
+// Personal key of an admin to ask about the company from an AI client (read-only).
+model McpToken {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String    @default("000000000000000000000000") @db.ObjectId
+  userId     String    @db.ObjectId
+  name       String
+  tokenHash  String    @unique // SHA-256; the key itself is never stored
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([companyId])
+}
+
+model McpQueryLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @default("000000000000000000000000") @db.ObjectId
+  tokenId   String   @db.ObjectId
+  userId    String   @db.ObjectId
+  tool      String
+  arguments Json
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
 // User model for authentication and user management
 model User {
   id            String    @id @default(auto()) @map("_id") @db.ObjectId
