@@ -1,5 +1,6 @@
 import type { EdgeNode, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { BROWSER } from './edge-auth'
 import { SyncHttpError } from './errors'
 
 /**
@@ -24,6 +25,15 @@ export const PULL_ENTITIES = [
   'tombstones',
 ] as const
 export type PullEntity = (typeof PULL_ENTITIES)[number]
+
+/**
+ * What a browser may download. Users (password hashes) and permissions never go to a phone; the few
+ * customer fields a sale needs do, without contact details.
+ */
+const BROWSER_ENTITIES: readonly PullEntity[] = ['products', 'customers', 'settings', 'cash_registers', 'tombstones']
+
+const forBrowser = (entity: PullEntity, row: Record<string, unknown>) =>
+  entity === 'customers' ? { ...row, email: null, phone: null, address: null } : row
 
 /** Only these Settings rows reach the edge (email/POS credentials live in `Connection`, never here). */
 export const SYNCED_SETTINGS = ['business_setting', 'inactivity_setting'] as const
@@ -190,6 +200,10 @@ export async function pullPage(
     throw new SyncHttpError(400, 'UNKNOWN_ENTITY', `Entidad desconocida: ${input.entity}`)
   }
   const entity = input.entity as PullEntity
+  const isBrowser = edge.kind === BROWSER
+  if (isBrowser && !BROWSER_ENTITIES.includes(entity)) {
+    throw new SyncHttpError(403, 'ENTITY_NOT_ALLOWED', 'Este equipo no puede descargar esos datos.')
+  }
   const cursor = decodeCursor(input.cursor)
   const limit = Math.min(Math.max(Math.floor(Number(input.limit) || DEFAULT_PULL_LIMIT), 1), MAX_PULL_LIMIT)
 
@@ -202,7 +216,7 @@ export async function pullPage(
   const last = page[page.length - 1]
   return {
     entity,
-    items: page.map(source.map),
+    items: page.map(source.map).map((row) => (isBrowser ? forBrowser(entity, row) : row)),
     nextCursor: last ? encodeCursor({ u: (last[source.field] as Date).toISOString(), i: last.id }) : (input.cursor ?? null),
     hasMore,
     serverTime: now.toISOString(),

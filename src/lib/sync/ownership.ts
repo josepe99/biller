@@ -12,7 +12,7 @@ export const CHECKOUT_OWNED_BY_EDGE = 'CHECKOUT_OWNED_BY_EDGE'
 
 export const checkoutOwnedByEdgeError = () =>
   new CustomError(
-    'Esta caja se maneja desde el servidor local del negocio. Abrila, cobrá y cerrala desde ahí.',
+    'Esta caja se maneja desde el servidor local o el equipo al que está asignada. Abrila, cobrá y cerrala desde ahí.',
     CHECKOUT_OWNED_BY_EDGE,
   )
 

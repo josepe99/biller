@@ -21,7 +21,23 @@ export interface RejectedCommand {
   message: string | null
 }
 
+export interface LocalSale {
+  saleNumber: string
+  total: number
+  createdAt: string
+  payments: { method: string; amount: number }[]
+}
+
+/** The open cash register, with its sales, to count the money when closing without a server. */
+export interface OpenRegister {
+  ref: { cloudId: string } | { clientId: string }
+  openedAt: string
+  initialCash: number
+  sales: LocalSale[]
+}
+
 export interface DeviceState {
+  register: OpenRegister | null
   blocks: DeviceBlock[]
   /** commands not yet accepted by the server, oldest first */
   outbox: Command[]
@@ -33,7 +49,7 @@ export interface OfflineStore {
   transaction<T>(work: (state: DeviceState) => T): Promise<T>
 }
 
-export const emptyState = (): DeviceState => ({ blocks: [], outbox: [], rejected: [] })
+export const emptyState = (): DeviceState => ({ register: null, blocks: [], outbox: [], rejected: [] })
 
 export function memoryStore(initial: DeviceState = emptyState()): OfflineStore {
   let state = structuredClone(initial)

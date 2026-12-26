@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { CustomError } from '@/lib/error/custom-error'
 import { accessFor, getServerPermissions } from '@/lib/utils/server-auth'
 import {
+  BROWSER,
   createEdgeNode,
   deleteEdge,
   issuePairingCode,
@@ -22,6 +23,8 @@ const notDeleted = { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] 
 export interface EdgeNodeRow {
   id: string
   name: string
+  /** a phone, tablet or PC that sells from its browser (otherwise, a server in the shop) */
+  isBrowser: boolean
   status: 'ACTIVE' | 'REVOKED'
   /** false until the edge exchanged a pairing code for its API key */
   paired: boolean
@@ -85,6 +88,7 @@ export async function getEdgeNodesAction(): Promise<EdgeNodeRow[]> {
   return edges.map((e) => ({
     id: e.id,
     name: e.name,
+    isBrowser: e.kind === BROWSER,
     status: e.status,
     paired: !!e.apiKeyHash,
     version: e.version ?? null,
@@ -103,13 +107,13 @@ export async function getAssignableCheckoutsAction(): Promise<AssignableCheckout
   return rows.map((c) => ({ id: c.id, name: c.name, edgeNodeId: c.edgeNodeId ?? null }))
 }
 
-export async function createEdgeNodeAction(input: { name: string; checkoutIds: string[] }) {
+export async function createEdgeNodeAction(input: { name: string; checkoutIds: string[]; browser?: boolean }) {
   if (!(await allow('write'))) return fail('No autorizado')
   try {
-    await createEdgeNode(input)
+    await createEdgeNode({ name: input.name, checkoutIds: input.checkoutIds, ...(input.browser ? { kind: BROWSER } : {}) })
     return { success: true as const, edges: await getEdgeNodesAction(), checkouts: await getAssignableCheckoutsAction() }
   } catch (error) {
-    return failure(error, 'No se pudo crear el servidor local')
+    return failure(error, 'No se pudo crear el equipo')
   }
 }
 
@@ -141,7 +145,7 @@ export async function setEdgeRevokedAction(edgeId: string, revoked: boolean) {
     else await reactivateEdge(edgeId)
     return { success: true as const, edges: await getEdgeNodesAction() }
   } catch (error) {
-    return failure(error, 'No se pudo cambiar el estado del servidor')
+    return failure(error, 'No se pudo cambiar el estado del equipo')
   }
 }
 
@@ -151,7 +155,7 @@ export async function deleteEdgeNodeAction(edgeId: string) {
     await deleteEdge(edgeId)
     return { success: true as const, edges: await getEdgeNodesAction(), checkouts: await getAssignableCheckoutsAction() }
   } catch (error) {
-    return failure(error, 'No se pudo eliminar el servidor local')
+    return failure(error, 'No se pudo eliminar el equipo')
   }
 }
 

@@ -671,6 +671,8 @@ model EdgeNode {
   name        String
   checkoutIds String[]   @db.ObjectId
   apiKeyHash  String? // sha256 of the API key; null until the edge is paired
+  kind        String? // BROWSER: a phone, tablet or PC selling at /caja. Missing: a local server
+  operatorIds String[]   @db.ObjectId // BROWSER only: users who signed in on it, the only ones who may sell there
   status      EdgeStatus @default(ACTIVE)
   version     String?
   lastSeenAt  DateTime?

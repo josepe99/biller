@@ -2,7 +2,9 @@ import { after } from 'next/server'
 import type { EdgeNode } from '@prisma/client'
 import { sendInvoiceEmail } from '@/lib/services/invoice-email-sender.service'
 import { runAsCompany } from '@/lib/tenant/context'
-import { authenticateEdge, pairEdge, touchEdge } from './edge-auth'
+import { getEntitlements } from '@/lib/services/entitlements.service'
+import { authenticateEdge, checkOperator, enrollOperator, pairEdge, touchEdge } from './edge-auth'
+import { SyncHttpError } from './errors'
 import { clientIp, handleSync, rateLimit, readJson } from './http'
 import { reserveNumberBlock } from './number-blocks'
 import { mapCheckout, pullPage } from './pull'
@@ -13,8 +15,9 @@ import { validateMessage } from './validate'
  * The sync API as functions over `Request` (the files in src/app/api/sync/** only delegate here, so the
  * logic can be tested without a running server).
  *
- * This is a REST API on purpose: its client is the Rust edge server, not a browser, so Server Actions do
- * not apply (documented exception to the "Server Actions first" rule of CLAUDE.md).
+ * This is a REST API on purpose: its clients are the Rust edge server and the offline till (/caja), which
+ * sends its queue with a device key, maybe days later and from an older build. Server Actions do not fit
+ * (documented exception to the "Server Actions first" rule of CLAUDE.md, see docs/pwa-offline.md).
  */
 
 /** Per edge, per minute. A healthy edge sends a handful of requests every few seconds. */
@@ -63,9 +66,23 @@ export const syncApi = {
       return page
     })),
 
+  /**
+   * Without `operatorId`: the cashier signed in on this browser (session cookie) starts selling on the
+   * device (key). With it: whether that cashier may go on.
+   */
+  operator: (request: Request) =>
+    handleSync(() => authed(request, async (edge) => {
+      const { operatorId } = (await readJson(request)) as { operatorId?: unknown }
+      return typeof operatorId === 'string' && /^[0-9a-f]{24}$/.test(operatorId) ? checkOperator(edge, operatorId) : enrollOperator(edge)
+    })),
+
   numberBlocks: (request: Request) =>
     handleSync(() => authed(request, async (edge) => {
       const body = validateMessage<{ checkoutId: string; size: number }>('NumberBlockRequest', await readJson(request))
+      // A cancelled company delivers what it sold but gets no more numbers. Not 403: that means "revoked"
+      if (!(await getEntitlements()).active) {
+        throw new SyncHttpError(402, 'SUBSCRIPTION_CANCELLED', 'La suscripción está cancelada: no se pueden pedir más números de factura.')
+      }
       return reserveNumberBlock(edge, body)
     })),
 

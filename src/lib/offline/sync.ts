@@ -66,12 +66,9 @@ async function run(store: OfflineStore, transport: Transport, checkoutIds: strin
   } catch (error) {
     failure = error // nothing is lost: the next run takes over
   }
-  return store.transaction((state) => ({
-    online: failure === undefined,
-    pending: state.outbox.length,
-    rejected: state.rejected.length,
-    ...(failure === undefined ? {} : { error: failure }),
-  }))
+  const counts = await store.transaction((state) => ({ pending: state.outbox.length, rejected: state.rejected.length }))
+  // Outside the store: what goes through it is cloned, and an error would lose its class
+  return { ...counts, online: failure === undefined, ...(failure === undefined ? {} : { error: failure }) }
 }
 
 /** Calls that overlap share one run, so nothing is sent by two at once. */
