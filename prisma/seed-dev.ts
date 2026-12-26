@@ -9,7 +9,7 @@
  * Output is deterministic (fixed PRNG seed) except for ObjectIds and "today"'s date window.
  * Never run this against production.
  */
-import { adoptOrphanRecords, ensureFirstCompany } from '../src/lib/company/backfill'
+import { adoptOrphanRecords, ensureFirstCompany, upgradeAccounting } from '../src/lib/company/backfill'
 import { prisma, unscopedPrisma } from '../src/lib/prisma'
 import { setFallbackCompany } from '../src/lib/tenant/context'
 import { PaymentMethod, ProductUnity, SaleStatus } from '@prisma/client'
@@ -728,6 +728,9 @@ async function main() {
     const remaining = zeroStock.has(p.id) ? 0 : lowStock.has(p.id) ? rint(1, 5) : rint(20, 250)
     await prisma.product.update({ where: { id: p.id }, data: { stock: remaining } })
   }
+  // The generated history did not move stock: the ledger opens with what is left
+  await prisma.stockMovement.deleteMany()
+  await upgradeAccounting(unscopedPrisma)
 
   const grand = salesRows.filter((s) => s.status === 'COMPLETED').reduce((s, r) => s + r.total, 0)
   console.log(`✅ Done. Completed sales volume: Gs ${new Intl.NumberFormat('es-PY').format(grand)}`)

@@ -42,6 +42,7 @@ const driver: ConformanceDriver = {
   setProductPrice: async (productId, price) => {
     await testPost(`/__test/product/${productId}/price`, { price })
   },
+  decrementsStock: false,
   stockOf: async (productId) => (await testGet<{ stock: number }>(`/__test/product/${productId}/stock`)).stock,
 }
 

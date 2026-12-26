@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, Ban, Check, Copy, Edit, Eye, KeyRound, Plus, RotateCcw, Server, Trash2 } from 'lucide-react'
+import { AlertTriangle, Ban, Check, Copy, Edit, Eye, KeyRound, Plus, RotateCcw, Server, Smartphone, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -96,8 +96,8 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
   if (!canRead) {
     return (
       <div>
-        <PageHeader title="Servidores locales" backHref="/admin" />
-        <p className="py-8 text-center text-muted-foreground">No tienes permiso para ver los servidores locales.</p>
+        <PageHeader title="Equipos para vender" backHref="/admin" />
+        <p className="py-8 text-center text-muted-foreground">No tienes permiso para ver los equipos.</p>
       </div>
     )
   }
@@ -105,13 +105,13 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Servidores locales"
-        subtitle="Equipos instalados en cada negocio para vender sin internet y sincronizar después."
+        title="Equipos para vender"
+        subtitle="Celulares, tablets, PC y servidores que venden sin internet y envían las ventas después."
         backHref="/admin"
         actions={
           canManage && (
             <Button size="sm" className="bg-orange-500 text-white hover:bg-orange-600" onClick={() => setForm({ edge: null })}>
-              <Plus className="mr-1 h-4 w-4" /> Nuevo servidor local
+              <Plus className="mr-1 h-4 w-4" /> Nuevo equipo
             </Button>
           )
         }
@@ -119,7 +119,7 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
 
       {edges.length === 0 ? (
         <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
-          Todavía no hay servidores locales. Cada caja se maneja desde la nube hasta que la asignes a uno.
+          Todavía no hay equipos. Cada caja se maneja desde la nube hasta que la asignes a uno.
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">
@@ -127,7 +127,7 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
             const revoked = edge.status === 'REVOKED'
             return (
               <li key={edge.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
-                <Server className="h-4 w-4 shrink-0 text-orange-500" />
+                {edge.isBrowser ? <Smartphone className="h-4 w-4 shrink-0 text-orange-500" /> : <Server className="h-4 w-4 shrink-0 text-orange-500" />}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{edge.name}</span>
@@ -157,7 +157,7 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
                         <Edit className="h-4 w-4 text-blue-500" />
                       </Button>
                       {revoked ? (
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="Reactivar" aria-label={`Reactivar ${edge.name}`} disabled={busy} onClick={() => run(() => setEdgeRevokedAction(edge.id, false), 'Servidor reactivado')}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" title="Reactivar" aria-label={`Reactivar ${edge.name}`} disabled={busy} onClick={() => run(() => setEdgeRevokedAction(edge.id, false), 'Equipo reactivado')}>
                           <RotateCcw className="h-4 w-4 text-green-600" />
                         </Button>
                       ) : (
@@ -182,9 +182,9 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
         checkouts={checkouts}
         busy={busy}
         onClose={() => setForm(null)}
-        onSubmit={async (name, ids) => {
+        onSubmit={async (name, ids, browser) => {
           const edge = form?.edge
-          const ok = await run(() => (edge ? setEdgeCheckoutsAction(edge.id, ids) : createEdgeNodeAction({ name, checkoutIds: ids })), edge ? 'Cajas actualizadas' : 'Servidor local creado')
+          const ok = await run(() => (edge ? setEdgeCheckoutsAction(edge.id, ids) : createEdgeNodeAction({ name, checkoutIds: ids, browser })), edge ? 'Cajas actualizadas' : 'Equipo creado')
           if (ok) setForm(null)
         }}
       />
@@ -194,7 +194,12 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
           <DialogHeader>
             <DialogTitle>Código de emparejamiento</DialogTitle>
             <DialogDescription>
-              Escríbelo en el equipo de «{pairing?.edge.name}» con <code>biller-edge pair --code …</code>. Sirve una sola vez y vence en 15 minutos;
+              {pairing?.edge.isBrowser ? (
+                <>En «{pairing.edge.name}» abre <strong>{window.location.origin}/caja</strong> y escribe este código. </>
+              ) : (
+                <>Escríbelo en el equipo de «{pairing?.edge.name}» con <code>biller-edge pair --code …</code>. </>
+              )}
+              Sirve una sola vez y vence en 15 minutos;
               no se puede volver a ver.
             </DialogDescription>
           </DialogHeader>
@@ -262,7 +267,7 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
             <AlertDialogDescription>
               {confirm?.kind === 'delete'
                 ? 'Sus cajas vuelven a manejarse desde la nube. El equipo del negocio dejará de sincronizar y las ventas que no haya enviado no se podrán recibir.'
-                : 'El equipo del negocio dejará de sincronizar enseguida (verá "servidor revocado"). Puedes reactivarlo después.'}
+                : 'El equipo del negocio dejará de sincronizar enseguida y no podrá seguir vendiendo. Puedes reactivarlo después.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -273,7 +278,7 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
                 const c = confirm
                 setConfirm(null)
                 if (!c) return
-                await run(() => (c.kind === 'delete' ? deleteEdgeNodeAction(c.edge.id) : setEdgeRevokedAction(c.edge.id, true)), c.kind === 'delete' ? 'Servidor eliminado' : 'Servidor revocado')
+                await run(() => (c.kind === 'delete' ? deleteEdgeNodeAction(c.edge.id) : setEdgeRevokedAction(c.edge.id, true)), c.kind === 'delete' ? 'Equipo eliminado' : 'Equipo revocado')
               }}
             >
               {confirm?.kind === 'delete' ? 'Eliminar' : 'Revocar'}
@@ -285,17 +290,18 @@ export function EdgeNodesClient({ initialEdges, initialCheckouts, canRead, canMa
   )
 }
 
-/** Create (name + checkouts) or edit (checkouts only) a local server. */
+/** Create (type + name + checkouts) or edit (checkouts only) a device. */
 function EdgeForm({ state, checkouts, busy, onClose, onSubmit }: {
   state: { edge: EdgeNodeRow | null } | null
   checkouts: AssignableCheckout[]
   busy: boolean
   onClose: () => void
-  onSubmit: (name: string, checkoutIds: string[]) => void
+  onSubmit: (name: string, checkoutIds: string[], browser: boolean) => void
 }) {
   const edge = state?.edge ?? null
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const [browser, setBrowser] = useState(true)
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   // Load the form when it opens (React key: the edge id, or "new")
@@ -303,22 +309,32 @@ function EdgeForm({ state, checkouts, busy, onClose, onSubmit }: {
   if (key !== loadedFor) {
     setLoadedFor(key)
     setName(edge?.name ?? '')
+    setBrowser(edge?.isBrowser ?? true)
     setSelected(edge?.checkouts.map((c) => c.id) ?? [])
   }
 
   const available = checkouts.filter((c) => !c.edgeNodeId || c.edgeNodeId === edge?.id)
-  const toggle = (id: string, on: boolean) => setSelected((prev) => (on ? [...prev, id] : prev.filter((x) => x !== id)))
+  const toggle = (id: string, on: boolean) => setSelected((prev) => (!on ? prev.filter((x) => x !== id) : browser ? [id] : [...prev, id]))
 
   return (
     <Dialog open={!!state} onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{edge ? `Cajas de «${edge.name}»` : 'Nuevo servidor local'}</DialogTitle>
+          <DialogTitle>{edge ? `Cajas de «${edge.name}»` : 'Nuevo equipo'}</DialogTitle>
           <DialogDescription>
-            Una caja se maneja desde la nube <strong>o</strong> desde un servidor local, nunca desde los dos.
+            Una caja se maneja desde la nube <strong>o</strong> desde un equipo, nunca desde los dos.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          {!edge && (
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de equipo">
+              {[{ value: true, label: 'Celular, tablet o PC' }, { value: false, label: 'Servidor local' }].map(({ value, label }) => (
+                <Button key={label} type="button" role="radio" aria-checked={browser === value} variant={browser === value ? 'default' : 'outline'} disabled={busy} onClick={() => { setBrowser(value); setSelected([]) }}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
           {!edge && (
             <div className="space-y-1">
               <Label htmlFor="edge-name" className="text-xs text-muted-foreground">Nombre</Label>
@@ -326,7 +342,7 @@ function EdgeForm({ state, checkouts, busy, onClose, onSubmit }: {
             </div>
           )}
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Cajas que maneja</Label>
+            <Label className="text-xs text-muted-foreground">{browser ? 'Caja que maneja (una sola)' : 'Cajas que maneja'}</Label>
             {available.length === 0 ? (
               <p className="text-sm text-muted-foreground">No hay cajas disponibles.</p>
             ) : (
@@ -344,7 +360,7 @@ function EdgeForm({ state, checkouts, busy, onClose, onSubmit }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button>
-          <Button className="bg-orange-500 text-white hover:bg-orange-600" disabled={busy || (!edge && !name.trim())} onClick={() => onSubmit(name, selected)}>
+          <Button className="bg-orange-500 text-white hover:bg-orange-600" disabled={busy || (!edge && !name.trim()) || (browser && selected.length !== 1)} onClick={() => onSubmit(name, selected, browser)}>
             {busy ? 'Guardando…' : edge ? 'Guardar' : 'Crear'}
           </Button>
         </DialogFooter>

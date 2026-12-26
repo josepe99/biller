@@ -24,6 +24,8 @@ export interface Product {
   name: string
   /** Price with IVA included */
   price: number
+  /** What the product costs the shop; only sent to who may edit products */
+  cost?: number | null
   stock: number
   category: string
   /** IVA rate in %: 5 or 10 (anything else is treated as 10) */
@@ -135,11 +137,13 @@ export interface PosTerminalChargeInput {
   method: string
   amount: number
   invoiceNumber: string
+  /** Position among the payments with the same method and amount (0 for the first) */
+  slot?: number
 }
 
 export interface PosTerminalChargeResult {
-  /** approved: paid | declined: customer/bank refused | error: could not reach / not configured */
-  status: 'approved' | 'declined' | 'error'
+  /** error: certainly not charged | unknown: no answer, it may have been charged */
+  status: 'approved' | 'declined' | 'error' | 'unknown'
   authorizationCode?: string
   reference?: string
   message?: string

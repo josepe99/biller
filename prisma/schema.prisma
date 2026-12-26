@@ -13,8 +13,90 @@ datasource db {
 model Company {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   name      String
+  // Subscription. Payments are collected by hand: edit these fields to change or cancel it.
+  planCode           String @default("EMPRENDEDOR")
+  subscriptionStatus String @default("ACTIVE") // ACTIVE | CANCELLED
+  extraUsers         Int    @default(0) // highest users above the plan since the last payment
+  nextChargeGs       Int    @default(0) // what to collect next; kept by the app
+  seatLock           Int    @default(0) // bumped to serialize user seat changes
+  overageBilledThrough String? // last month (YYYY-MM) whose invoice overage was collected
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Plan catalog, shared by all companies: prices and limits are edited here
+model Plan {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  code             String   @unique
+  name             String
+  priceGs          Int
+  includedUsers    Int
+  extraUserPriceGs Int?
+  invoiceQuota     Int
+  overagePriceGs   Int
+  customRoles      Boolean
+  fullReports      Boolean
+  mcp              Boolean
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// One e-invoice counted against the monthly quota. Unique per sale, so retries count once.
+model InvoiceUsage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @default("000000000000000000000000") @db.ObjectId
+  saleId    String   @db.ObjectId
+  period    String // month in Paraguay, YYYY-MM
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, saleId])
+  @@index([companyId, period])
+}
+
+// A charge sent to the card terminal. Kept so that asking again never charges twice.
+model PosCharge {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String   @default("000000000000000000000000") @db.ObjectId
+  saleId            String   @db.ObjectId // the sale in progress when it was charged
+  method            String
+  amount            Float
+  slot              Int // tells apart two equal payments of one sale
+  attempt           Int      @default(1)
+  status            String // PENDING | APPROVED | DECLINED | FAILED | UNKNOWN
+  authorizationCode String?
+  reference         String?
+  message           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([companyId, saleId, method, amount, slot])
+}
+
+// Personal key of an admin to ask about the company from an AI client (read-only).
+model McpToken {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String    @default("000000000000000000000000") @db.ObjectId
+  userId     String    @db.ObjectId
+  name       String
+  tokenHash  String    @unique // SHA-256; the key itself is never stored
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([companyId])
+}
+
+model McpQueryLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @default("000000000000000000000000") @db.ObjectId
+  tokenId   String   @db.ObjectId
+  userId    String   @db.ObjectId
+  tool      String
+  arguments Json
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }
 
 // User model for authentication and user management
@@ -216,6 +298,7 @@ model Sale {
   customerId     String?    @db.ObjectId
   checkoutId     String     @db.ObjectId // Which checkout/cash register was used
   cashRegisterId String?    @db.ObjectId // Which cash register session this sale belongs to
+  stockTracked   Boolean? // false/missing on sales charged before the stock ledger
   notes          String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
@@ -244,6 +327,8 @@ model SaleItem {
   total           Float
   listPrice       Float? // price before the product discount (null on old sales)
   discountPercent Int? // product discount applied, % (null/0 = none)
+  unitCost        Float? // product cost when sold (null: not set, or sold before it was recorded)
+  iva             Int? // VAT rate when sold
   productId       String    @db.ObjectId
   saleId          String    @db.ObjectId
   createdAt       DateTime  @default(now())
@@ -586,6 +671,8 @@ model EdgeNode {
   name        String
   checkoutIds String[]   @db.ObjectId
   apiKeyHash  String? // sha256 of the API key; null until the edge is paired
+  kind        String? // BROWSER: a phone, tablet or PC selling at /caja. Missing: a local server
+  operatorIds String[]   @db.ObjectId // BROWSER only: users who signed in on it, the only ones who may sell there
   status      EdgeStatus @default(ACTIVE)
   version     String?
   lastSeenAt  DateTime?
@@ -655,4 +742,28 @@ model SyncTombstone {
 
   @@index([deletedAt])
   @@index([companyId])
+}
+
+enum StockMovementType {
+  INITIAL // opening balance
+  SALE
+  RETURN
+  ADJUSTMENT // manual edit of the stock
+}
+
+// Why the stock of a product changed. Product.stock is the sum of these.
+// No relations on purpose: the history stays when a product is deleted.
+model StockMovement {
+  id        String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String            @default("000000000000000000000000") @db.ObjectId
+  productId String            @db.ObjectId
+  quantity  Int // signed
+  type      StockMovementType
+  saleId    String?           @db.ObjectId
+  userId    String?           @db.ObjectId
+  createdAt DateTime          @default(now())
+
+  @@index([companyId, productId, createdAt])
+  @@index([saleId])
+  @@index([productId])
 }

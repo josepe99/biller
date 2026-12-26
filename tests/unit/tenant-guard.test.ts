@@ -30,6 +30,7 @@ describe('every query goes through the company filter', () => {
         'lib/sync/edge-auth.ts', // local server authentication
         'lib/services/inactivity.service.ts', // the list of companies to sweep
         'lib/services/company.service.ts', // signup
+        'lib/mcp/tokens.ts', // AI client key -> company
       ]),
     ).toEqual([])
   })

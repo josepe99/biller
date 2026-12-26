@@ -1,6 +1,7 @@
 "use server";
 
 import { requireAccess } from '@/lib/utils/guard'
+import { requireFeature } from '@/lib/services/entitlements.service'
 import { reportsController } from "@/lib/controllers/reports.controller";
 import type {
   DailySalesReportFilters,
@@ -69,5 +70,6 @@ export async function getSalesByUserAction(
   filters: UserReportInput = {}
 ): Promise<UserSalesReportRow[]> {
   await requireAccess('reports:read')
+  await requireFeature('fullReports')
   return reportsController.getSalesByUser(filters);
 }

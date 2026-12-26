@@ -12,6 +12,7 @@ import { calculateItemDetails } from '@/lib/utils/cart-calculations'
 import { generateInvoiceNumber } from '@/lib/utils/invoice-generator'
 import type { Product } from '@/lib/types'
 import { checkoutOwnedByEdgeError } from '@/lib/sync/ownership'
+import { wholeTotals } from '@/lib/money'
 import { computeSaleTotals, type DraftPayment, type DraftView } from '@biller/pos-core'
 
 // What the POS needs to rebuild its cart after a reload (defined in pos-core, shared with the edge).
@@ -23,10 +24,11 @@ interface DraftContext {
   cashRegisterId: string
 }
 
-const toClientProduct = (p: DbProduct): Product =>
+const toClientProduct = (p: Omit<DbProduct, 'cost'>): Product =>
   ({ ...p, barcode: p.barcode ?? '', category: p.categoryId ?? '' }) as unknown as Product
 
-const linePrices = (product: DbProduct, quantity: number): DraftLinePrices => {
+/** Prices of a line, plus the cost and VAT rate of the moment (for margin and VAT reports). */
+const linePrices = async (product: Omit<DbProduct, 'cost'>, quantity: number): Promise<DraftLinePrices> => {
   const d = calculateItemDetails(toClientProduct(product), quantity)
   return {
     quantity,
@@ -34,8 +36,21 @@ const linePrices = (product: DbProduct, quantity: number): DraftLinePrices => {
     total: d.lineTotalWithIVA,
     listPrice: product.price,
     discountPercent: d.discountPercent,
+    unitCost: (await prisma.product.findUnique({ where: { id: product.id }, select: { cost: true } }))?.cost ?? null,
+    iva: product.iva,
   }
 }
+
+const draftTotals = (items: DraftWithItems['saleItems']) =>
+  computeSaleTotals(
+    items.map((i) => ({
+      total: i.total,
+      iva: i.product.iva,
+      unitPrice: i.unitPrice,
+      listPrice: i.listPrice,
+      quantity: i.quantity,
+    }))
+  )
 
 const toView = (draft: DraftWithItems): DraftView => ({
   id: draft.id,
@@ -98,9 +113,9 @@ export class SaleDraftController {
     if (!product) throw new CustomError('Producto no encontrado.', 'PRODUCT_NOT_FOUND')
 
     if (line) {
-      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(product, line.quantity + quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, await linePrices(product, line.quantity + quantity))
     } else {
-      await saleDraftDatasource.createItem(draft.id, product.id, linePrices(product, quantity))
+      await saleDraftDatasource.createItem(draft.id, product.id, await linePrices(product, quantity))
     }
     return this.view(draft.id)
   }
@@ -121,7 +136,7 @@ export class SaleDraftController {
     if (quantity === line.quantity) return toView(draft)
     // Raising or lowering (to at least 1) is free; only removing the product needs an admin
     if (quantity > 0) {
-      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(line.product, quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, await linePrices(line.product, quantity))
       return this.view(draft.id)
     }
 
@@ -144,6 +159,13 @@ export class SaleDraftController {
     return this.view(draft.id)
   }
 
+  /** The sale in progress and what it costs, for charging the card terminal. */
+  async payable(): Promise<{ saleId: string; total: number } | null> {
+    const draft = await this.openDraft(await this.context())
+    if (!draft || draft.saleItems.length === 0) return null
+    return { saleId: draft.id, total: wholeTotals(draftTotals(draft.saleItems)).total }
+  }
+
   /** Charges the open draft: assigns the real invoice number and records the payments. */
   async charge(payments: DraftPayment[]): Promise<{ saleNumber: string }> {
     const ctx = await this.context()
@@ -160,16 +182,7 @@ export class SaleDraftController {
         // generateInvoiceNumber prints `sequence + 1`; usedSequence is the number just taken.
         generateInvoiceNumber({ prefix: invoicePrefix, middle: invoiceMiddle, sequence: usedSequence - 1 }),
       // Totals from the prices stored on each line (scan time), not today's product prices
-      computeTotals: (items) =>
-        computeSaleTotals(
-          items.map((i) => ({
-            total: i.total,
-            iva: i.product.iva,
-            unitPrice: i.unitPrice,
-            listPrice: i.listPrice,
-            quantity: i.quantity,
-          }))
-        ),
+      computeTotals: draftTotals,
       payments: payments.map((p) => ({
         paymentMethod: p.method as PaymentMethod,
         movement: 'INCOME',

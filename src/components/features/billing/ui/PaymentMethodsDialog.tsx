@@ -10,7 +10,7 @@ import type { PosTerminalPublicConfig } from '@biller/pos-core';
 import { POS_METHODS } from '@/lib/constants/pos';
 import { useInvoiceEmailConfigured } from '@/hooks/billing/useInvoiceEmail';
 
-type LineStatus = { state: 'waiting' | 'approved' | 'declined' | 'error' | 'manual'; message?: string };
+type LineStatus = { state: 'waiting' | 'approved' | 'declined' | 'error' | 'unknown' | 'manual'; message?: string };
 
 const PAYMENT_METHODS = [
   'CASH',
@@ -144,11 +144,19 @@ export function PaymentMethodsDialog({
       if (!usesTerminal(p.method) || status?.state === 'approved' || status?.state === 'manual') continue;
 
       setStatus(i, { state: 'waiting' });
-      const result = await api.settings.chargeWithTerminal({
-        method: p.method,
-        amount: p.amount,
-        invoiceNumber: currentInvoiceNumber,
-      });
+      const result = await api.settings
+        .chargeWithTerminal({
+          method: p.method,
+          amount: p.amount,
+          invoiceNumber: currentInvoiceNumber,
+          slot: working.slice(0, i).filter((o) => o.method === p.method && o.amount === p.amount).length,
+        })
+        .catch(() => ({
+          status: 'unknown' as const,
+          authorizationCode: undefined,
+          reference: undefined,
+          message: 'Se perdió la conexión y no sabemos si se cobró.',
+        }));
       if (result.status === 'approved') {
         working[i] = { ...p, voucherIdentifier: result.authorizationCode || result.reference || p.voucherIdentifier };
         setPayments([...working]);
@@ -281,7 +289,7 @@ export function PaymentMethodsDialog({
               {statuses[idx]?.state === 'manual' && (
                 <p className="mt-2 text-sm text-muted-foreground">Registro manual: ingresa el comprobante arriba.</p>
               )}
-              {(statuses[idx]?.state === 'declined' || statuses[idx]?.state === 'error') && (
+              {['declined', 'error', 'unknown'].includes(statuses[idx]?.state ?? '') && (
                 <div className="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
                   <p className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -289,7 +297,7 @@ export function PaymentMethodsDialog({
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" className="h-8" disabled={charging} onClick={() => setStatus(idx)}>
-                      Reintentar
+                      {statuses[idx]?.state === 'unknown' ? 'Consultar de nuevo' : 'Reintentar'}
                     </Button>
                     <Button
                       size="sm"

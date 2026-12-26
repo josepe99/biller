@@ -26,6 +26,8 @@ export interface ConformanceDriver {
   newCustomer(over?: { name?: string; ruc?: string }): Promise<{ id: string; name: string; ruc: string }>
   setProductPrice(productId: string, price: number): Promise<void>
   stockOf(productId: string): Promise<number>
+  /** The cloud keeps a stock ledger; the local server does not move stock yet */
+  decrementsStock: boolean
 }
 
 const number = (s: ConformanceStore, offset: number) =>
@@ -171,8 +173,9 @@ export function runPosApiConformance(name: string, driver: ConformanceDriver) {
         expect(view.status).toBe('COMPLETED')
         expect(view.total).toBe(22000 + 10500 + 27000)
         const tax = 22000 / 11 + 10500 / 21 + 27000 / 11
-        expect(view.tax).toBeCloseTo(tax, 6)
-        expect(view.subtotal).toBeCloseTo(view.total - tax, 6)
+        // the cloud stores whole guaraníes, the local server still keeps decimals
+        expect(Math.abs(view.tax - tax)).toBeLessThan(1)
+        expect(view.subtotal).toBeCloseTo(view.total - view.tax, 6)
         expect(view.discount).toBe(3000)
         expect(view.items).toHaveLength(3)
         const line = view.items.find((i) => i.name === c.name)!
@@ -198,13 +201,13 @@ export function runPosApiConformance(name: string, driver: ConformanceDriver) {
         expect((await store.api.sales.view(saleNumber))!.total).toBe(20000)
       })
 
-      it('does not change the stock of the product', async () => {
+      it('takes the sold units out of stock where stock is tracked', async () => {
         const store = await driver.newStore()
         const p = await driver.newProduct()
         const before = await driver.stockOf(p.id)
         await store.api.draft.addItem(p.id, 4)
         must(await store.api.draft.charge([{ method: 'CASH', amount: 40000 }]))
-        expect(await driver.stockOf(p.id)).toBe(before)
+        expect(await driver.stockOf(p.id)).toBe(driver.decrementsStock ? before - 4 : before)
       })
 
       it('records the customer on the sale', async () => {

@@ -92,11 +92,16 @@ export interface PosChargeRequest {
   method: PosMethod
   amount: number
   invoiceNumber: string
+  /** Identifies this attempt at the provider, so it can be looked up later */
+  attemptKey: string
 }
 
 export interface PosChargeResult {
-  /** approved: paid | declined: customer/bank refused | error: could not reach / not configured */
-  status: 'approved' | 'declined' | 'error'
+  /**
+   * approved: paid | declined: customer/bank refused | error: certainly not charged
+   * (not sent, not configured) | unknown: sent without an answer, it may have been charged
+   */
+  status: 'approved' | 'declined' | 'error' | 'unknown'
   /** Authorization / approval code to store as voucher */
   authorizationCode?: string
   /** Provider transaction id */

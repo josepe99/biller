@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { explicitCompanyId, fallbackCompanyId, runAsCompany } from "./tenant/context";
 import { createTenantClient } from "./tenant/scope";
+import { subscriptionCancelled } from "./plans/errors";
+import { isActiveStatus } from "./plans/plans";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -18,7 +20,11 @@ export const unscopedPrisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
     // Performance optimizations
     errorFormat: "minimal",
-  });
+    // What a product costs the shop travels to browsers with any `include: { product: true }`, so it is
+    // left out of every query unless asked for (`select`, or `omit: { cost: false }`)
+    omit: { product: { cost: true } },
+    // Typed as the plain client: the types still list `cost`, but it only arrives when asked for
+  }) as unknown as PrismaClient;
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = unscopedPrisma;
 
@@ -73,8 +79,22 @@ export async function currentCompanyId(): Promise<string> {
   return companyId;
 }
 
+/**
+ * A cancelled company cannot change anything from a user session. Sessions stay writable (sign in
+ * and out), and background work with an explicit company (pending deliveries, sales made offline
+ * by a local server) still runs.
+ */
+async function assertWritable(companyId: string, model: string): Promise<void> {
+  if (model === "Session" || explicitCompanyId()) return;
+  const company = await unscopedPrisma.company.findUnique({
+    where: { id: companyId },
+    select: { subscriptionStatus: true },
+  });
+  if (company && !isActiveStatus(company.subscriptionStatus)) throw subscriptionCancelled();
+}
+
 /** The application client: every query is limited to the current company. */
-export const prisma = createTenantClient(unscopedPrisma, findCompanyId);
+export const prisma = createTenantClient(unscopedPrisma, findCompanyId, assertWritable);
 
 // Graceful shutdown - only in Node.js runtime, not in Edge Runtime
 if (typeof process !== 'undefined' && process.on) {

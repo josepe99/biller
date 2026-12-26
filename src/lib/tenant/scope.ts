@@ -5,9 +5,10 @@
  */
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { CustomError } from '../error/custom-error'
+import { MONEY_FIELDS } from '../money'
 
-/** Shared by all companies: the permission catalog, the company list and one-time pairing codes. */
-export const GLOBAL_MODELS = new Set(['Company', 'Permission', 'EdgePairingCode'])
+/** Shared by all companies: the permission and plan catalogs, the company list and pairing codes. */
+export const GLOBAL_MODELS = new Set(['Company', 'Plan', 'Permission', 'EdgePairingCode'])
 
 const models = new Map(Prisma.dmmf.datamodel.models.map((model) => [model.name, model]))
 
@@ -18,6 +19,8 @@ const WHERE_OPERATIONS = new Set([
 
 type Data = Record<string, any>
 type OwnerOf = (model: string, id: string) => Promise<string | null>
+
+const WRITE_OPERATIONS = new Set(['create', 'createMany', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany'])
 
 const list = <T>(value: T | T[] | null | undefined): T[] => (value == null ? [] : Array.isArray(value) ? value : [value])
 
@@ -35,6 +38,9 @@ async function scopeData(model: string, data: Data, companyId: string, ownerOf: 
   const scoped: Data = { ...data }
   if (isCreate) scoped.companyId = companyId
   else delete scoped.companyId
+  for (const field of MONEY_FIELDS[model] ?? []) {
+    if (typeof scoped[field] === 'number') scoped[field] = Math.round(scoped[field])
+  }
 
   for (const field of models.get(model)?.fields ?? []) {
     if (field.kind !== 'object') continue
@@ -68,7 +74,12 @@ async function scopeData(model: string, data: Data, companyId: string, ownerOf: 
   return scoped
 }
 
-export function createTenantClient(base: PrismaClient, resolveCompanyId: () => Promise<string | null>): PrismaClient {
+export function createTenantClient(
+  base: PrismaClient,
+  resolveCompanyId: () => Promise<string | null>,
+  /** Throws when the company may not change data */
+  assertWritable: (companyId: string, model: string) => Promise<void> = async () => {},
+): PrismaClient {
   // A record never changes company, so a known owner can be remembered
   const owners = new Map<string, string>()
   const ownerOf: OwnerOf = async (model, id) => {
@@ -91,6 +102,7 @@ export function createTenantClient(base: PrismaClient, resolveCompanyId: () => P
 
           const companyId = await resolveCompanyId()
           if (!companyId) throw new CustomError('No company in this context.', 'NO_COMPANY')
+          if (WRITE_OPERATIONS.has(operation)) await assertWritable(companyId, model)
           const scoped: Data = { ...(args as Data) }
 
           if (operation === 'aggregateRaw') {

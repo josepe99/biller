@@ -8,19 +8,23 @@ import {
   UserPageParams,
   UserSelectFields
 } from '@/lib/datasources/user.datasource'
+import { CustomError } from '@/lib/error/custom-error'
+import type { SeatOptions } from '@/lib/services/entitlements.service'
 
 export interface UserResponse {
   success: boolean
   data?: User | User[]
   message?: string
   error?: string
+  /** Code of an error the screen can act on */
+  code?: string
 }
 
 export class UserController {
   /**
    * Create a new user
    */
-  async create(data: CreateUserData): Promise<UserResponse> {
+  async create(data: CreateUserData, seat?: SeatOptions): Promise<UserResponse> {
     try {
       // Validate required fields
       if (!data.email || data.email.trim() === '') {
@@ -59,7 +63,7 @@ export class UserController {
         name: data.name.trim(),
         password: data.password,
         role: data.role || UserRole.CASHIER,
-      })
+      }, seat)
 
       return {
         success: true,
@@ -70,7 +74,9 @@ export class UserController {
       console.error('Error creating user:', error)
       return {
         success: false,
-        error: 'Failed to create user',
+        // Plan limits carry a message meant for the user
+        error: error instanceof CustomError ? error.message : 'Failed to create user',
+        code: error instanceof CustomError ? error.code : undefined,
       }
     }
   }
@@ -249,7 +255,7 @@ export class UserController {
   /**
    * Restore soft deleted user
    */
-  async restore(id: string): Promise<UserResponse> {
+  async restore(id: string, seat?: SeatOptions): Promise<UserResponse> {
     try {
       if (!id || id.trim() === '') {
         return {
@@ -274,7 +280,7 @@ export class UserController {
         }
       }
 
-      const restoredUser = await userDatasource.restore(id.trim())
+      const restoredUser = await userDatasource.restore(id.trim(), seat)
 
       return {
         success: true,
@@ -285,7 +291,9 @@ export class UserController {
       console.error('Error restoring user:', error)
       return {
         success: false,
-        error: 'Failed to restore user',
+        // Plan limits carry a message meant for the user
+        error: error instanceof CustomError ? error.message : 'Failed to restore user',
+        code: error instanceof CustomError ? error.code : undefined,
       }
     }
   }

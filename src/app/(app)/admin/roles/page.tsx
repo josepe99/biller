@@ -1,5 +1,6 @@
 import { getRolesPageAction } from "@/lib/actions/roleActions";
 import { getAllPermissions } from "@/lib/actions/permissionActions";
+import { getEntitlements } from "@/lib/services/entitlements.service";
 import { buildPage, parsePositiveInt } from "@/lib/utils/pagination";
 import {
   accessFor,
@@ -33,8 +34,9 @@ export default async function RolesPage({
   const permissions = await getServerPermissions();
   const access = accessFor(permissions, "roles");
   const canRead = access.read || permissions.includes("roles:get");
-  const canCreate = access.create;
-  const canUpdate = access.update;
+  const { customRoles } = await getEntitlements();
+  const canCreate = access.create && customRoles;
+  const canUpdate = access.update && customRoles;
 
   let list = buildPage<RoleWithPermissions>([], 0, 1, parsePositiveInt(query.pageSize) ?? 20);
   let loadError: string | null = null;
@@ -59,6 +61,10 @@ export default async function RolesPage({
   }
 
   return (
+    <>
+      {!customRoles && (
+        <p className="px-4 pt-3 text-center text-sm text-muted-foreground">Tu plan usa roles fijos.</p>
+      )}
     <RolesPageClient
       list={list}
       search={search}
@@ -68,5 +74,6 @@ export default async function RolesPage({
       canUpdate={canUpdate}
       loadError={loadError}
     />
+    </>
   );
 }

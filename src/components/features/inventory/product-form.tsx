@@ -134,6 +134,15 @@ export function ProductForm({
             />
           </div>
           <div className="grid gap-2">
+            <Label htmlFor="cost">Costo (con IVA) - Opcional</Label>
+            <PriceInput
+              id="cost"
+              name="cost"
+              placeholder="Lo que te cuesta, para calcular el margen"
+              defaultValue={editingProduct?.cost ?? ''}
+            />
+          </div>
+          <div className="grid gap-2">
             <Label htmlFor="discount">Descuento (%) - Opcional</Label>
             <Input 
               id="discount"

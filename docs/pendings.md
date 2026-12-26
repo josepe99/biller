@@ -14,6 +14,18 @@ Open points that need information or decisions from outside the code. Update thi
 - A **simulator** provider to test the whole flow without hardware (amounts ending in `13` are declined).
 - Settings secrets (private key, mailbox password…) are masked in every settings response and never sent to the browser.
 
+**Double charges** (`src/lib/services/pos/charge.service.ts`): every charge is stored (`PosCharge`) against the
+sale in progress. Asking again returns the approval already obtained; after a timeout the status is `unknown` and the
+provider is asked what happened (`lookup`) before anything is sent again; a sale can never have more on the terminal
+than its total. A real adapter must implement `lookup` by `attemptKey`, and return `error` from `charge` only when the
+customer was certainly not charged.
+
+Still pending, not blocked by Bancard:
+
+- [ ] Voids: a charge approved on the terminal that ends up unused (the customer switches to cash) has to be voided by
+      hand on the terminal, and nothing warns about it or records it yet.
+- [ ] End-of-day comparison of `PosCharge` with the cash register close.
+
 **What is missing for the real Bancard connection** (`src/lib/services/pos/adapters.ts` → `BancardAdapter`, currently a safe placeholder that never fakes an approval)
 
 - [ ] Which Bancard product applies: **vPOS 2.0 (e-commerce)**, an in-store/POS terminal API, or **Zimple** (wallet/QR)? They have different APIs.
@@ -25,7 +37,7 @@ Open points that need information or decisions from outside the code. Update thi
 - [ ] Refund / reversal / void API (cancelled or refunded sales must reverse the card charge).
 - [ ] End-of-day reconciliation / settlement report (compare terminal totals vs. the cash register close).
 - [ ] Error codes → friendly Spanish messages.
-- [ ] Idempotency: avoid double charging if the cashier retries after a timeout.
+- [ ] Idempotency on Bancard's side: whether it accepts our `attemptKey` and can be queried by it.
 - [ ] Certification / homologation steps required by Bancard before going live.
 
 ## 2. Invoice by email — sent after "Confirmar pago"

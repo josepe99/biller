@@ -39,6 +39,7 @@ const driver: ConformanceDriver = {
   async setProductPrice(productId, price) {
     await prisma.product.update({ where: { id: productId }, data: { price } })
   },
+  decrementsStock: true,
   async stockOf(productId) {
     return (await prisma.product.findUniqueOrThrow({ where: { id: productId } })).stock
   },

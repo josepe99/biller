@@ -48,6 +48,7 @@ async function makeCompany(tag: 'A' | 'B', total: number) {
   const email = `admin-${tag.toLowerCase()}@test.local`
   const { companyId: id, adminId } = await provisionCompany({
     name: `Company ${tag}`,
+    plan: 'NEGOCIO_PRO',
     admin: { email, name: `Admin ${tag}`, lastname: tag, password: 'secret-123' },
   })
   return runAsCompany(id, async () => {

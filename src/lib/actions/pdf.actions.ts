@@ -1,5 +1,6 @@
 "use server";
 
+import { requireFeature } from '@/lib/services/entitlements.service'
 import { requireAccess } from '@/lib/utils/guard'
 import type { InvoiceFilters, InvoiceListItem } from "@/lib/types/invoices";
 import pdfController from "@/lib/controllers/pdf.controller";
@@ -194,6 +195,7 @@ export async function generateUserSalesReportPDF(
   filters: UserReportPDFInput,
 ): Promise<PDFDownloadResult> {
   await requireAccess('reports:read')
+  await requireFeature('fullReports')
   const result = await pdfController.generateUserSalesReport({ filters });
   const { pdfBuffer, ...metadata } = result;
   const base64 = pdfBuffer.toString("base64");

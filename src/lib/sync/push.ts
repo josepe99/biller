@@ -1,11 +1,13 @@
 import { Prisma, type EdgeNode } from '@prisma/client'
+import { syncSaleStock } from '@/lib/stock/ledger'
+import { wholeTotals } from '@/lib/money'
 import { parseInvoiceNumber } from '@biller/pos-core'
 import { prisma } from '@/lib/prisma'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
 import { CommandRejected } from './errors'
 import { runExclusive } from './keyed-mutex'
 import { withWriteConflictRetry } from './retry'
-import { touchEdge } from './edge-auth'
+import { BROWSER, touchEdge } from './edge-auth'
 
 /**
  * Edge -> cloud: applies the commands an edge uploads (sales, cash register open/close, new customers).
@@ -102,6 +104,7 @@ async function applyOne(edge: EdgeNode, cmd: Command, hooks: PushHooks, now: Dat
       prisma.$transaction(async (tx) => {
         afterCommit.length = 0
         const ctx: Ctx = { tx, edge, cmd, now, hooks, afterCommit }
+        assertOperators(edge, cmd.payload)
         const done = await HANDLERS[cmd.type](ctx)
         await tx.syncReceipt.create({
           data: {
@@ -151,8 +154,18 @@ function assertOwnsCheckout(edge: EdgeNode, checkoutId: string) {
   }
 }
 
-async function requireUser(tx: Tx, id: string, what = 'El usuario') {
-  const user = await tx.user.findFirst({ where: { id, ...notDeleted }, select: { id: true } })
+/** On a browser only the people who signed in on it can act; a local server checks passwords itself. */
+function assertOperators(edge: EdgeNode, p: any) {
+  if (edge.kind !== BROWSER) return
+  const people = [p.userId, p.openedById, p.closedById, ...(p.items ?? []).flatMap((i: any) => [i.removedById, i.requestedById])]
+  if (people.some((id) => id && !edge.operatorIds.includes(id))) {
+    throw new CommandRejected('UNKNOWN_USER', 'El usuario nunca inició sesión en este equipo.')
+  }
+}
+
+async function requireUser(tx: Tx, edge: EdgeNode, id: string, what = 'El usuario') {
+  // A browser learns late that its cashier was dismissed: what they had charged by then is still a sale
+  const user = await tx.user.findFirst({ where: { id, ...(edge.kind === BROWSER ? {} : notDeleted) }, select: { id: true } })
   if (!user) throw new CommandRejected('UNKNOWN_USER', `${what} no existe o fue dado de baja.`)
   return user.id
 }
@@ -213,7 +226,7 @@ async function customerUpsert({ tx, cmd }: Ctx): Promise<Applied> {
 async function cashRegisterOpen({ tx, edge, cmd, now }: Ctx): Promise<Applied> {
   const p = cmd.payload
   assertOwnsCheckout(edge, p.checkoutId)
-  await requireUser(tx, p.openedById)
+  await requireUser(tx, edge, p.openedById)
   const open = await tx.cashRegister.findFirst({ where: { checkoutId: p.checkoutId, status: 'OPEN', ...notDeleted }, select: { id: true } })
   if (open) throw new CommandRejected('CASH_REGISTER_CONFLICT', 'Esa caja ya tiene una apertura abierta en la nube.')
   const created = await tx.cashRegister.create({
@@ -231,9 +244,9 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
 
   const checkout = await tx.checkout.findFirst({ where: { id: p.checkoutId, ...notDeleted } })
   if (!checkout) throw new CommandRejected('CHECKOUT_NOT_OWNED', 'La caja ya no existe.')
-  await requireUser(tx, p.userId, 'El cajero')
+  await requireUser(tx, edge, p.userId, 'El cajero')
   for (const id of new Set<string>(p.items.flatMap((i: any) => [i.removedById, i.requestedById]).filter(Boolean))) {
-    await requireUser(tx, id)
+    await requireUser(tx, edge, id)
   }
 
   // products (soft-deleted ones are fine: the sale happened while they still existed)
@@ -288,14 +301,22 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
   if (paid < t.total - TOLERANCE) throw new CommandRejected('PAYMENTS_MISMATCH', 'Los pagos no cubren el total de la venta.')
 
   const createdAt = clampDate(p.createdAt, now)
+  // Cost and VAT rate are the cloud's, never the edge's
+  const sold = await tx.product.findMany({
+    where: { id: { in: p.items.map((i: any) => i.productId) } },
+    select: { id: true, cost: true, iva: true },
+  })
+  const productOf = new Map(sold.map((s) => [s.id, s]))
   const sale = await tx.sale.create({
     data: {
-      saleNumber: p.saleNumber, status: 'COMPLETED', total: t.total, subtotal: t.subtotal, tax: t.tax, discount: t.discount,
+      saleNumber: p.saleNumber, status: 'COMPLETED', ...wholeTotals(t), discount: t.discount,
       userId: p.userId, customerId, checkoutId: p.checkoutId, cashRegisterId, notes: p.notes ?? null, createdAt, deletedAt: null,
+      stockTracked: true,
       saleItems: {
         create: p.items.map((i: any) => ({
           productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total,
           listPrice: i.listPrice ?? null, discountPercent: i.discountPercent ?? null, createdAt,
+          unitCost: productOf.get(i.productId)?.cost ?? null, iva: productOf.get(i.productId)?.iva ?? null,
           // a removed line stays soft-deleted, with who authorized and who asked (audit trail)
           deletedAt: i.removed ? createdAt : null, deletedById: i.removedById ?? null, requestedById: i.requestedById ?? null,
         })),
@@ -311,6 +332,8 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
     select: { id: true, saleNumber: true },
   })
 
+  await syncSaleStock(tx, sale.id)
+
   if (hooks.onSaleApplied) afterCommit.push(() => hooks.onSaleApplied!({ saleNumber: sale.saleNumber, saleId: sale.id }))
   return { cloudId: sale.id, clientRef: p.clientId }
 }
@@ -321,7 +344,7 @@ async function cashRegisterClose({ tx, edge, cmd, now }: Ctx): Promise<Applied> 
   const registerId = await resolveRef(tx, edge, p.cashRegisterRef, 'cashRegister')
   const register = await tx.cashRegister.findUniqueOrThrow({ where: { id: registerId } })
   assertOwnsCheckout(edge, register.checkoutId)
-  await requireUser(tx, p.closedById)
+  await requireUser(tx, edge, p.closedById)
 
   const closedAt = clampDate(p.closedAt, now)
   if (register.status !== 'OPEN') {

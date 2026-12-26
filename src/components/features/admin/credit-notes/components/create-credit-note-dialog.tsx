@@ -27,6 +27,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   createCreditNoteAction,
   getCreditNoteByIdAction,
+  getReturnedQuantitiesAction,
   getSuggestedCreditNoteNumberAction,
 } from "@/lib/actions/creditNoteActions";
 import { getSaleBySaleNumber, searchSalesAction } from "@/lib/actions/saleActions";
@@ -115,14 +116,16 @@ export function CreateCreditNoteDialog({
           setError("No se encontró una venta con ese número.");
           return;
         }
+        const returned = await getReturnedQuantitiesAction(fetchedSale.id);
+        const left = (saleItem: { id: string; quantity: number }) => Math.max(saleItem.quantity - (returned[saleItem.id] ?? 0), 0);
         setSale(fetchedSale);
         setItems(
           (fetchedSale.saleItems ?? []).map((saleItem) => ({
             saleItemId: saleItem.id,
             productId: saleItem.productId,
             productName: saleItem.product?.name ?? "Producto",
-            maxQuantity: saleItem.quantity,
-            quantity: saleItem.quantity,
+            maxQuantity: left(saleItem),
+            quantity: left(saleItem),
             unitPrice: saleItem.unitPrice,
             reason: "",
           }))
@@ -232,6 +235,12 @@ export function CreateCreditNoteDialog({
           title: "No se pudo crear la nota de crédito",
           description: `Factura ${sale.saleNumber}: el servidor no devolvió la nota.`,
         });
+        return;
+      }
+
+      if ("error" in created) {
+        setError(created.error);
+        toast({ variant: "destructive", title: "No se pudo crear la nota de crédito", description: created.error });
         return;
       }
 

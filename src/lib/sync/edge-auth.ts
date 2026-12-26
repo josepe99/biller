@@ -2,6 +2,8 @@ import type { EdgeNode } from '@prisma/client'
 import { prisma, unscopedPrisma } from '@/lib/prisma'
 import { runAsCompany } from '@/lib/tenant/context'
 import { CustomError } from '@/lib/error/custom-error'
+import { PermissionController } from '@/lib/controllers/permission.controller'
+import { can, getSessionUser } from '@/lib/utils/guard'
 import { SyncHttpError } from './errors'
 import { withWriteConflictRetry } from './retry'
 import {
@@ -22,6 +24,9 @@ const OBJECT_ID = /^[0-9a-f]{24}$/
 const notDeleted = { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] }
 const unused = { OR: [{ usedAt: null }, { usedAt: { isSet: false } }] }
 
+/** `EdgeNode.kind` of a phone, tablet or PC that sells from its browser. */
+export const BROWSER = 'BROWSER'
+
 /* ------------------------------ administration ------------------------------ */
 
 /**
@@ -29,10 +34,11 @@ const unused = { OR: [{ usedAt: null }, { usedAt: { isSet: false } }] }
  * belongs to the cloud OR to one edge). `Sale.saleNumber` is unique across the whole database while
  * every checkout numbers on its own, so the checkouts must have distinct (prefix, middle).
  */
-export async function createEdgeNode(input: { name: string; checkoutIds: string[] }): Promise<EdgeNode> {
+export async function createEdgeNode(input: { name: string; checkoutIds: string[]; kind?: typeof BROWSER }): Promise<EdgeNode> {
   const name = input.name.trim()
   if (!name) throw new CustomError('El nombre es obligatorio.', 'EDGE_NAME_REQUIRED')
   const ids = [...new Set(input.checkoutIds)]
+  assertCheckoutCount(input.kind, ids)
 
   // The edge may be reserving invoice numbers on these very checkouts: a write conflict just retries.
   return withWriteConflictRetry(() => prisma.$transaction(async (tx) => {
@@ -40,7 +46,7 @@ export async function createEdgeNode(input: { name: string; checkoutIds: string[
       throw new CustomError('Ya existe un servidor local con ese nombre.', 'EDGE_NAME_TAKEN')
     }
     await assertCheckoutsAssignable(tx, ids, null)
-    const edge = await tx.edgeNode.create({ data: { name, checkoutIds: ids, deletedAt: null } })
+    const edge = await tx.edgeNode.create({ data: { name, checkoutIds: ids, kind: input.kind ?? null, deletedAt: null } })
     if (ids.length) await tx.checkout.updateMany({ where: { id: { in: ids } }, data: { edgeNodeId: edge.id } })
     return edge
   }))
@@ -52,11 +58,18 @@ export async function setEdgeCheckouts(edgeId: string, checkoutIds: string[]): P
   return withWriteConflictRetry(() => prisma.$transaction(async (tx) => {
     const edge = await tx.edgeNode.findFirst({ where: { id: edgeId, ...notDeleted } })
     if (!edge) throw new CustomError('El servidor local no existe.', 'EDGE_NOT_FOUND')
+    assertCheckoutCount(edge.kind, ids)
     await assertCheckoutsAssignable(tx, ids, edgeId)
     await tx.checkout.updateMany({ where: { edgeNodeId: edgeId }, data: { edgeNodeId: null } })
     if (ids.length) await tx.checkout.updateMany({ where: { id: { in: ids } }, data: { edgeNodeId: edgeId } })
     return tx.edgeNode.update({ where: { id: edgeId }, data: { checkoutIds: ids } })
   }))
+}
+
+function assertCheckoutCount(kind: string | null | undefined, ids: string[]) {
+  if (kind === BROWSER && ids.length !== 1) {
+    throw new CustomError('Un celular, tablet o PC maneja exactamente una caja.', 'DEVICE_NEEDS_ONE_CHECKOUT')
+  }
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
@@ -148,6 +161,39 @@ async function completePairing(code: { id: string; edgeId: string }, version: st
 
   const checkouts = await prisma.checkout.findMany({ where: { id: { in: edge.checkoutIds }, ...notDeleted } })
   return { edge, apiKey, checkouts, serverTime: now }
+}
+
+/* ------------------------------ cashiers of a browser ------------------------------ */
+
+/**
+ * Lets the user signed in on this browser sell on it. Without internet the device cannot check a
+ * password, so instead of sending it password hashes the cloud remembers who proved who they are.
+ */
+export async function enrollOperator(edge: EdgeNode) {
+  const session = await getSessionUser()
+  if (!session) throw new SyncHttpError(401, 'NOT_SIGNED_IN', 'Iniciá sesión para vender en este equipo.')
+  const user = await requireSeller(edge, session.id)
+  if (!edge.operatorIds.includes(user.id)) {
+    await prisma.edgeNode.update({ where: { id: edge.id }, data: { operatorIds: { push: user.id } } })
+  }
+  return user
+}
+
+/** Whether the cashier the device already has may go on selling. */
+export async function checkOperator(edge: EdgeNode, userId: string) {
+  if (!edge.operatorIds.includes(userId)) throw operatorNotAllowed()
+  return requireSeller(edge, userId)
+}
+
+const operatorNotAllowed = () => new SyncHttpError(403, 'OPERATOR_NOT_ALLOWED', 'Tu usuario no puede vender en este equipo.')
+
+async function requireSeller(edge: EdgeNode, userId: string): Promise<{ id: string; name: string }> {
+  if (edge.kind !== BROWSER) throw new SyncHttpError(403, 'NOT_A_BROWSER', 'Solo para celulares, tablets y PC.')
+  // Scoped to the device's company: someone from another one is simply not found
+  const user = await prisma.user.findFirst({ where: { id: userId, ...notDeleted }, select: { id: true, name: true, lastname: true } })
+  const permissions = user ? await new PermissionController().getPermissionsByUserId(user.id) : []
+  if (!user || !can(permissions, 'sales:create')) throw operatorNotAllowed()
+  return { id: user.id, name: `${user.name} ${user.lastname}`.trim() }
 }
 
 /* ------------------------------ every other request ------------------------------ */

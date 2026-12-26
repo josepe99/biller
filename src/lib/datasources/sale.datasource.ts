@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { SaleStatus } from "@prisma/client";
 import type { InvoiceFilters } from "@/lib/types/invoices";
 import { LIVE_ITEMS, LIVE_SALE } from "@/lib/constants/sale-filters";
+import { changeSale, inTransaction, syncSaleStock } from "@/lib/stock/ledger";
+import { wholeTotals } from "@/lib/money";
 
 type SaleWithRelations = Awaited<
   ReturnType<typeof prisma.sale.findMany>
@@ -60,9 +62,11 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
       voucherIdentifier?: string; // Identificador de comprobante para pagos no efectivos
     }>;
   }) {
-    return await prisma.sale.create({
+    return await inTransaction(async (tx) => {
+      const sale = await tx.sale.create({
       data: {
-        ...saleData.sale,
+        ...wholeTotals(saleData.sale),
+        stockTracked: true,
         deletedAt: null,
         saleItems: {
           create: saleData.items.map(
@@ -95,7 +99,15 @@ export class SaleDatasource extends BaseDatasource<"sale"> {
         saleItems: true,
         transactions: true,
       },
+      });
+      await syncSaleStock(tx, sale.id);
+      return sale;
     });
+  }
+
+  /** Status changes move stock (cancelling gives it back), so every update goes through the ledger. */
+  async update(saleId: string, data: any) {
+    return changeSale(saleId, (tx) => tx.sale.update({ where: { id: saleId }, data }));
   }
 
   async getBySaleNumber(saleNumber: string) {
