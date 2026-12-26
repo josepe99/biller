@@ -53,6 +53,25 @@ model InvoiceUsage {
   @@index([companyId, period])
 }
 
+// A charge sent to the card terminal. Kept so that asking again never charges twice.
+model PosCharge {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String   @default("000000000000000000000000") @db.ObjectId
+  saleId            String   @db.ObjectId // the sale in progress when it was charged
+  method            String
+  amount            Float
+  slot              Int // tells apart two equal payments of one sale
+  attempt           Int      @default(1)
+  status            String // PENDING | APPROVED | DECLINED | FAILED | UNKNOWN
+  authorizationCode String?
+  reference         String?
+  message           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([companyId, saleId, method, amount, slot])
+}
+
 // User model for authentication and user management
 model User {
   id            String    @id @default(auto()) @map("_id") @db.ObjectId

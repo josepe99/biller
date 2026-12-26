@@ -4,11 +4,19 @@ import type { PosChargeRequest, PosChargeResult, PosConfig } from '@/lib/constan
 export interface PosAdapter {
   /** Verifies configuration/connectivity (used by the "Probar conexión" button). */
   test(): Promise<{ ok: boolean; message: string }>
-  /** Sends the amount and waits for the customer to pay. Must never throw: return status 'error' instead. */
+  /**
+   * Sends the amount and waits for the customer to pay. Return 'error' only when the customer was
+   * certainly not charged; when in doubt, 'unknown'.
+   */
   charge(request: PosChargeRequest): Promise<PosChargeResult>
+  /** What happened to an attempt: 'error' if the provider never got it, 'unknown' if it cannot tell. */
+  lookup(attemptKey: string): Promise<PosChargeResult>
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** What the simulated terminal remembers (lost on restart, like any test double). */
+const simulated = new Map<string, PosChargeResult>()
 
 /**
  * Fake terminal for testing the whole flow without hardware.
@@ -20,7 +28,15 @@ class SimulatorAdapter implements PosAdapter {
   }
   async charge(request: PosChargeRequest): Promise<PosChargeResult> {
     await sleep(1500)
-    if (Math.round(request.amount) % 100 === 13) {
+    const result = this.decide(request.amount)
+    simulated.set(request.attemptKey, result)
+    return result
+  }
+  async lookup(attemptKey: string): Promise<PosChargeResult> {
+    return simulated.get(attemptKey) ?? { status: 'error', message: 'El simulador no recibió el cobro.' }
+  }
+  private decide(amount: number): PosChargeResult {
+    if (Math.round(amount) % 100 === 13) {
       return { status: 'declined', message: 'Pago rechazado (simulador: montos terminados en 13).' }
     }
     const code = String(Math.floor(100000 + Math.random() * 900000))
@@ -59,6 +75,10 @@ class BancardAdapter implements PosAdapter {
       message:
         'Credenciales guardadas, pero la conexión real con Bancard todavía no está implementada (pendiente de documentación y credenciales). Ver docs/pendings.md.',
     }
+  }
+
+  async lookup(): Promise<PosChargeResult> {
+    return { status: 'unknown' }
   }
 
   async charge(): Promise<PosChargeResult> {

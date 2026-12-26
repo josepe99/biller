@@ -9,7 +9,8 @@ import { ProductController } from '@/lib/controllers/product.controller'
 import { customerController } from '@/lib/controllers/customer.controller'
 import { loadSaleView } from '@/lib/services/sale-view.service'
 import { getActiveEmailConfig } from '@/lib/services/connections.service'
-import { chargeWithPos, getPosConfig } from '@/lib/services/pos/pos.service'
+import { chargeSaleOnPos } from '@/lib/services/pos/charge.service'
+import { getPosConfig } from '@/lib/services/pos/pos.service'
 import { toPublicPosConfig } from '@/lib/constants/pos'
 
 async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -46,7 +47,7 @@ export function directPosApi(userId: string): PosApi {
     settings: {
       invoiceEmailConfigured: async () => (await getActiveEmailConfig()) !== null,
       posTerminal: async () => toPublicPosConfig(await getPosConfig()),
-      chargeWithTerminal: (input) => chargeWithPos({ ...input, method: input.method as any }),
+      chargeWithTerminal: (input) => chargeSaleOnPos(userId, { ...input, method: input.method as any }),
     },
   }
 }

@@ -135,11 +135,13 @@ export interface PosTerminalChargeInput {
   method: string
   amount: number
   invoiceNumber: string
+  /** Position among the payments with the same method and amount (0 for the first) */
+  slot?: number
 }
 
 export interface PosTerminalChargeResult {
-  /** approved: paid | declined: customer/bank refused | error: could not reach / not configured */
-  status: 'approved' | 'declined' | 'error'
+  /** error: certainly not charged | unknown: no answer, it may have been charged */
+  status: 'approved' | 'declined' | 'error' | 'unknown'
   authorizationCode?: string
   reference?: string
   message?: string
