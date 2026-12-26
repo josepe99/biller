@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BarChart3, Users, TrendingUp, FileText } from "lucide-react";
+import { getEntitlements } from "@/lib/services/entitlements.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,13 @@ const reportItems = [
     href: "/admin/reports/top-cashiers",
     icon: Users,
     color: "text-green-600 dark:text-green-400",
+    fullOnly: true,
   },
 ];
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  const { fullReports } = await getEntitlements();
+
   return (
     <>
       <div className="container mx-auto p-3 sm:p-6">
@@ -34,7 +38,7 @@ export default function ReportsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {reportItems.map((report) => {
+          {reportItems.filter((report) => fullReports || !report.fullOnly).map((report) => {
             const IconComponent = report.icon;
             return (
               <Card key={report.href} className="hover:shadow-lg transition-shadow">

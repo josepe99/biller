@@ -8,6 +8,7 @@ import {
   UserPageParams,
   UserSelectFields
 } from '@/lib/datasources/user.datasource'
+import { CustomError } from '@/lib/error/custom-error'
 
 export interface UserResponse {
   success: boolean
@@ -70,7 +71,8 @@ export class UserController {
       console.error('Error creating user:', error)
       return {
         success: false,
-        error: 'Failed to create user',
+        // Plan limits carry a message meant for the user
+        error: error instanceof CustomError ? error.message : 'Failed to create user',
       }
     }
   }
@@ -285,7 +287,8 @@ export class UserController {
       console.error('Error restoring user:', error)
       return {
         success: false,
-        error: 'Failed to restore user',
+        // Plan limits carry a message meant for the user
+        error: error instanceof CustomError ? error.message : 'Failed to restore user',
       }
     }
   }

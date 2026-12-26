@@ -114,10 +114,11 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
           return;
         }
 
-        await updateUserAction(editingUser.id, {
+        const updated = await updateUserAction(editingUser.id, {
           name,
           role: role as UserRole,
         });
+        if (!updated) throw new Error("update rejected");
       } else {
         if (!canCreate) {
           setError("No tienes permisos para crear usuarios.");
@@ -129,12 +130,17 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
           return;
         }
 
-        await createUserAction({
+        const created = await createUserAction({
           name,
           email,
           password,
           role: role as UserRole,
         });
+        if (!created.success) {
+          setError(created.error ?? "Error al guardar el usuario.");
+          toast({ variant: "destructive", title: "No se pudo guardar el usuario", description: created.error });
+          return;
+        }
       }
 
       refreshUsers();
@@ -157,7 +163,12 @@ export function UsersPageClient({ users, status, search, initialRoles, permissio
       return;
     }
     try {
-      await restoreUserAction(user.id);
+      const restored = await restoreUserAction(user.id);
+      if (!restored.success) {
+        setError(restored.error ?? "Error al reactivar el usuario.");
+        toast({ variant: "destructive", title: "No se pudo reactivar el usuario", description: restored.error });
+        return;
+      }
       refreshUsers();
       toast({ title: "Usuario reactivado", description: user.name });
     } catch {

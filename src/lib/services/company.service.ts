@@ -9,9 +9,12 @@ import {
 } from '@/lib/constants/email-templates'
 import { hashPassword } from '@/lib/utils/auth'
 import { CustomError } from '@/lib/error/custom-error'
+import { PLAN_CODES, type PlanCode } from '@/lib/plans/plans'
 
 export interface NewCompany {
   name: string
+  /** Defaults to the smallest plan */
+  plan?: PlanCode
   admin: { email: string; name: string; lastname: string; password: string }
 }
 
@@ -24,6 +27,10 @@ export async function provisionCompany(input: NewCompany): Promise<{ companyId: 
   }
   if (await unscopedPrisma.user.findUnique({ where: { email }, select: { id: true } })) {
     throw new CustomError('Ya existe un usuario con ese correo.', 'EMAIL_TAKEN')
+  }
+  const planCode = input.plan ?? 'EMPRENDEDOR'
+  if (!PLAN_CODES.includes(planCode)) {
+    throw new CustomError(`Plan inválido. Opciones: ${PLAN_CODES.join(', ')}`, 'UNKNOWN_PLAN')
   }
   const password = await hashPassword(input.admin.password)
 
@@ -43,7 +50,7 @@ export async function provisionCompany(input: NewCompany): Promise<{ companyId: 
   }
   const catalog = await unscopedPrisma.permission.findMany({ where: { deletedAt: null } })
 
-  const { id: companyId } = await unscopedPrisma.company.create({ data: { name }, select: { id: true } })
+  const { id: companyId } = await unscopedPrisma.company.create({ data: { name, planCode }, select: { id: true } })
   return runAsCompany(companyId, async () => {
     const roles: Record<string, string> = {}
     for (const role of DEFAULT_ROLES) {

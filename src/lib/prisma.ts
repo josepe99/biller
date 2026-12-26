@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { explicitCompanyId, fallbackCompanyId, runAsCompany } from "./tenant/context";
 import { createTenantClient } from "./tenant/scope";
+import { subscriptionCancelled } from "./plans/errors";
+import { isActiveStatus } from "./plans/plans";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -73,8 +75,22 @@ export async function currentCompanyId(): Promise<string> {
   return companyId;
 }
 
+/**
+ * A cancelled company cannot change anything from a user session. Sessions stay writable (sign in
+ * and out), and background work with an explicit company (pending deliveries, sales made offline
+ * by a local server) still runs.
+ */
+async function assertWritable(companyId: string, model: string): Promise<void> {
+  if (model === "Session" || explicitCompanyId()) return;
+  const company = await unscopedPrisma.company.findUnique({
+    where: { id: companyId },
+    select: { subscriptionStatus: true },
+  });
+  if (company && !isActiveStatus(company.subscriptionStatus)) throw subscriptionCancelled();
+}
+
 /** The application client: every query is limited to the current company. */
-export const prisma = createTenantClient(unscopedPrisma, findCompanyId);
+export const prisma = createTenantClient(unscopedPrisma, findCompanyId, assertWritable);
 
 // Graceful shutdown - only in Node.js runtime, not in Edge Runtime
 if (typeof process !== 'undefined' && process.on) {

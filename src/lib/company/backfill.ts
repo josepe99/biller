@@ -34,11 +34,26 @@ async function hasOrphanRecords(client: PrismaClient): Promise<boolean> {
   return false
 }
 
+/** Companies that existed before plans keep every feature: they go to the top plan. */
+async function backfillSubscriptions(client: PrismaClient): Promise<void> {
+  await client.$runCommandRaw({
+    update: 'Company',
+    updates: [
+      {
+        q: { planCode: { $exists: false } },
+        u: { $set: { planCode: 'NEGOCIO_PRO', subscriptionStatus: 'ACTIVE', extraUsers: 0, seatLock: 0 } },
+        multi: true,
+      },
+    ],
+  })
+}
+
 /**
  * Upgrade step, safe to run on every start: a fresh or already migrated database is left untouched
  * (no empty company is created).
  */
 export async function moveToMultiCompany(client: PrismaClient, name: string) {
+  await backfillSubscriptions(client)
   if (!(await hasOrphanRecords(client))) return { companyId: null, adopted: {} }
   const companyId = await ensureFirstCompany(client, name)
   return { companyId, adopted: await adoptOrphanRecords(client, companyId) }
@@ -48,5 +63,5 @@ export async function moveToMultiCompany(client: PrismaClient, name: string) {
 export async function ensureFirstCompany(client: PrismaClient, name: string): Promise<string> {
   const existing = await client.company.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } })
   if (existing) return existing.id
-  return (await client.company.create({ data: { name }, select: { id: true } })).id
+  return (await client.company.create({ data: { name, planCode: 'NEGOCIO_PRO' }, select: { id: true } })).id
 }

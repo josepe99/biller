@@ -6,10 +6,12 @@
  */
 import { PrismaClient } from '@prisma/client'
 import { moveToMultiCompany } from '../src/lib/company/backfill'
+import { ensurePlans } from '../src/lib/plans/ensure-plans'
 
 const prisma = new PrismaClient()
 
 async function main() {
+  await ensurePlans(prisma)
   const { companyId, adopted } = await moveToMultiCompany(prisma, process.argv[2] ?? 'Mi comercio')
   if (!companyId) return console.log('Nothing to move: every record already has a company.')
   console.log(`Company ${companyId}. Records moved:`, adopted)

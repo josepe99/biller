@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import DashboardLayout from '@/components/layout/dashboard-layout'
 import { getServerPermissionsOrNull } from '@/lib/utils/server-auth'
+import { getEntitlements } from '@/lib/services/entitlements.service'
 
 /**
  * Shared app shell (sidebar + header). Living in a layout it is mounted once and persists across
@@ -13,5 +14,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const permissions = await getServerPermissionsOrNull()
   // The middleware only checks that the cookie exists; a stale/expired session lands here.
   if (permissions === null) redirect('/login')
-  return <DashboardLayout initialPermissions={permissions}>{children}</DashboardLayout>
+  const { active } = await getEntitlements()
+  return (
+    <DashboardLayout initialPermissions={permissions}>
+      {!active && (
+        <p role="alert" className="bg-destructive px-4 py-2 text-center text-sm text-destructive-foreground">
+          Tu suscripción está cancelada: podés ver y exportar tus datos, pero no modificarlos.
+        </p>
+      )}
+      {children}
+    </DashboardLayout>
+  )
 }

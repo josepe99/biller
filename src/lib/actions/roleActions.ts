@@ -2,6 +2,7 @@
 
 import { assertCanGrant } from '@/lib/services/privilege.service'
 import { forbidden, requireAccess } from '@/lib/utils/guard'
+import { requireFeature } from '@/lib/services/entitlements.service'
 import { RoleController } from '../controllers/role.controller';
 import type { RolePageParams } from '../datasources/role.datasource';
 
@@ -43,6 +44,7 @@ export async function createRoleAction(
   if (!perms.includes('roles:create') && !perms.includes('roles:manage')) {
     throw forbidden();
   }
+  await requireFeature('customRoles');
   await assertCanGrant(actor, data.permissionsToAdd);
   return roleController.create(data);
 }
@@ -58,6 +60,7 @@ export async function updateRoleAction(
   if (!perms.includes('roles:update') && !perms.includes('roles:manage')) {
     throw forbidden();
   }
+  await requireFeature('customRoles');
   await assertCanGrant(actor, data.permissionsToAdd);
   return roleController.update(id, data);
 }

@@ -1,5 +1,6 @@
 import { User, Prisma, UserRole } from '@prisma/client'
 import { deleteWithTombstone } from '@/lib/sync/tombstones'
+import { withUserSeat } from '@/lib/services/entitlements.service'
 import { prisma, unscopedPrisma } from '@/lib/prisma'
 import { buildPage, normalizePagination, type Paginated, type PaginationParams } from '@/lib/utils/pagination'
 
@@ -63,16 +64,18 @@ export class UserDatasource {
    * Create a new user
    */
   async create(data: CreateUserData): Promise<User> {
-    return await prisma.user.create({
-      data: {
-        email: data.email.toLowerCase(),
-        name: data.name,
-        lastname: data.lastname ?? '',
-        password: data.password,
-        deletedAt: null,
-        role: data.role || UserRole.CASHIER,
-      },
-    })
+    return await withUserSeat((tx) =>
+      tx.user.create({
+        data: {
+          email: data.email.toLowerCase(),
+          name: data.name,
+          lastname: data.lastname ?? '',
+          password: data.password,
+          deletedAt: null,
+          role: data.role || UserRole.CASHIER,
+        },
+      }),
+    )
   }
 
   /**
@@ -202,12 +205,7 @@ export class UserDatasource {
    * Restore soft deleted user by ID
    */
   async restore(id: string): Promise<User> {
-    return await prisma.user.update({
-      where: { id },
-      data: {
-        deletedAt: null,
-      },
-    })
+    return await withUserSeat((tx) => tx.user.update({ where: { id }, data: { deletedAt: null } }))
   }
 
   /**

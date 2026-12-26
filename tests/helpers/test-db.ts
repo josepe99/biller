@@ -40,7 +40,7 @@ export const testDb = {
     // Every test works inside one default company unless it says otherwise
     const { unscopedPrisma } = await import('@/lib/prisma')
     const { setFallbackCompany } = await import('@/lib/tenant/context')
-    const company = await unscopedPrisma.company.create({ data: { name: 'Test company' } })
+    const company = await unscopedPrisma.company.create({ data: { name: 'Test company', planCode: 'NEGOCIO_PRO' } })
     setFallbackCompany(company.id)
   },
   /** Drops the database and disconnects. */

@@ -13,8 +13,30 @@ datasource db {
 model Company {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   name      String
+  // Subscription. Payments are collected by hand: edit these fields to change or cancel it.
+  planCode           String @default("EMPRENDEDOR")
+  subscriptionStatus String @default("ACTIVE") // ACTIVE | CANCELLED
+  extraUsers         Int    @default(0) // paid users above the plan (Negocio)
+  seatLock           Int    @default(0) // bumped to serialize user seat changes
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Plan catalog, shared by all companies: prices and limits are edited here
+model Plan {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  code             String   @unique
+  name             String
+  priceGs          Int
+  includedUsers    Int
+  extraUserPriceGs Int?
+  invoiceQuota     Int
+  overagePriceGs   Int
+  customRoles      Boolean
+  fullReports      Boolean
+  mcp              Boolean
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 // User model for authentication and user management
