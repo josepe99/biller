@@ -3,6 +3,8 @@ import { Prisma, SaleStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { CustomError } from '@/lib/error/custom-error'
 import { LIVE_ITEMS, draftSaleNumber } from '@/lib/constants/sale-filters'
+import { syncSaleStock } from '@/lib/stock/ledger'
+import { wholeTotals } from '@/lib/money'
 
 const DRAFT_INCLUDE = {
   saleItems: {
@@ -19,7 +21,7 @@ const isWriteConflict = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034'
 
 /** MongoDB aborts one of two transactions touching the same sale; the loser simply retries. */
-async function withConflictRetry<T>(run: () => Promise<T>, attempts = 4): Promise<T> {
+async function withConflictRetry<T>(run: () => Promise<T>, attempts = 12): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await run()
@@ -156,12 +158,13 @@ export class SaleDraftDatasource {
         invoiceMiddle: checkout.invoiceMiddle,
         usedSequence: checkout.invoiceSequence,
       })
-      return tx.sale.update({
+      const charged = await tx.sale.update({
         where: { id: input.saleId, status: SaleStatus.DRAFT },
         data: {
           saleNumber,
+          stockTracked: true,
           status: SaleStatus.COMPLETED,
-          ...input.computeTotals(items),
+          ...wholeTotals(input.computeTotals(items)),
           cashRegisterId: input.cashRegisterId,
           // The invoice date is the charge time, not when the first product was scanned.
           createdAt: new Date(),
@@ -169,6 +172,8 @@ export class SaleDraftDatasource {
         },
         select: { id: true, saleNumber: true },
       })
+      await syncSaleStock(tx, charged.id)
+      return charged
     }))
   }
 }

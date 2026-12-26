@@ -5,6 +5,7 @@
  */
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { CustomError } from '../error/custom-error'
+import { MONEY_FIELDS } from '../money'
 
 /** Shared by all companies: the permission and plan catalogs, the company list and pairing codes. */
 export const GLOBAL_MODELS = new Set(['Company', 'Plan', 'Permission', 'EdgePairingCode'])
@@ -37,6 +38,9 @@ async function scopeData(model: string, data: Data, companyId: string, ownerOf: 
   const scoped: Data = { ...data }
   if (isCreate) scoped.companyId = companyId
   else delete scoped.companyId
+  for (const field of MONEY_FIELDS[model] ?? []) {
+    if (typeof scoped[field] === 'number') scoped[field] = Math.round(scoped[field])
+  }
 
   for (const field of models.get(model)?.fields ?? []) {
     if (field.kind !== 'object') continue

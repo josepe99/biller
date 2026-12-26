@@ -1,4 +1,6 @@
 import { Prisma, type EdgeNode } from '@prisma/client'
+import { syncSaleStock } from '@/lib/stock/ledger'
+import { wholeTotals } from '@/lib/money'
 import { parseInvoiceNumber } from '@biller/pos-core'
 import { prisma } from '@/lib/prisma'
 import { CashRegisterController } from '@/lib/controllers/cashRegister.controller'
@@ -290,8 +292,9 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
   const createdAt = clampDate(p.createdAt, now)
   const sale = await tx.sale.create({
     data: {
-      saleNumber: p.saleNumber, status: 'COMPLETED', total: t.total, subtotal: t.subtotal, tax: t.tax, discount: t.discount,
+      saleNumber: p.saleNumber, status: 'COMPLETED', ...wholeTotals(t), discount: t.discount,
       userId: p.userId, customerId, checkoutId: p.checkoutId, cashRegisterId, notes: p.notes ?? null, createdAt, deletedAt: null,
+      stockTracked: true,
       saleItems: {
         create: p.items.map((i: any) => ({
           productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total,
@@ -310,6 +313,8 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
     },
     select: { id: true, saleNumber: true },
   })
+
+  await syncSaleStock(tx, sale.id)
 
   if (hooks.onSaleApplied) afterCommit.push(() => hooks.onSaleApplied!({ saleNumber: sale.saleNumber, saleId: sale.id }))
   return { cloudId: sale.id, clientRef: p.clientId }

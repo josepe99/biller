@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { CreditNoteStatus, type Prisma } from '@prisma/client';
 import { buildPage, normalizePagination, type PaginationParams } from '@/lib/utils/pagination';
 import { LIVE_ITEMS, LIVE_SALE } from '@/lib/constants/sale-filters';
+import { changeSale } from '@/lib/stock/ledger';
+import { CustomError } from '@/lib/error/custom-error';
 
 interface CreditNoteItemInput {
   saleItemId?: string;
@@ -46,6 +48,42 @@ function searchWhere(term: string): Prisma.CreditNoteWhereInput {
       },
     ],
   };
+}
+
+/** Units of each sale line already covered by credit notes that are not cancelled. */
+async function returnedByLine(db: Prisma.TransactionClient, saleId: string, exceptNoteId?: string) {
+  const notes = await db.creditNote.findMany({
+    where: {
+      saleId,
+      deletedAt: null,
+      status: { not: CreditNoteStatus.CANCELLED },
+      ...(exceptNoteId ? { id: { not: exceptNoteId } } : {}),
+    },
+    select: { items: { select: { saleItemId: true, quantity: true } } },
+  });
+  const returned = new Map<string, number>();
+  for (const item of notes.flatMap((note) => note.items)) {
+    if (item.saleItemId) returned.set(item.saleItemId, (returned.get(item.saleItemId) ?? 0) + item.quantity);
+  }
+  return returned;
+}
+
+/** Throws when the lines, added to what was already returned, exceed what was sold. */
+function assertReturnable(
+  requested: { saleItemId: string | null; quantity: number }[],
+  sold: { id: string; quantity: number }[],
+  returned: Map<string, number>,
+) {
+  const taken = new Map(returned);
+  for (const item of requested) {
+    const line = sold.find((l) => l.id === item.saleItemId);
+    if (!line) throw new CustomError('El ítem no pertenece a la venta.', 'INVALID_RETURN');
+    const left = line.quantity - (taken.get(line.id) ?? 0);
+    if (item.quantity > left) {
+      throw new CustomError(`No se puede devolver ${item.quantity}: quedan ${left} de ese producto.`, 'INVALID_RETURN');
+    }
+    taken.set(line.id, (taken.get(line.id) ?? 0) + item.quantity);
+  }
 }
 
 export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
@@ -153,106 +191,95 @@ export class CreditNoteDatasource extends BaseDatasource<'creditNote'> {
     return `${sale.saleNumber}-NC${String(existingCount + 1).padStart(2, '0')}`;
   }
 
+  /** Quantity of each line of a sale that can no longer be returned. */
+  async getReturnedQuantities(saleId: string): Promise<Record<string, number>> {
+    return Object.fromEntries(await returnedByLine(prisma, saleId));
+  }
+
   async updateStatus(id: string, data: { status: CreditNoteStatus; reason?: string }) {
-    return prisma.creditNote.update({
-      where: { id },
-      data: {
-        status: data.status,
-        ...(data.reason !== undefined ? { reason: data.reason } : {}),
-      },
-      include: {
-        sale: { include: { customer: true } },
-        issuedBy: { select: { id: true, name: true } }, // never the password hash
-        items: {
-          include: {
-            product: true,
-            saleItem: true,
-          },
+    const { saleId } = await prisma.creditNote.findUniqueOrThrow({ where: { id }, select: { saleId: true } });
+    return changeSale(saleId, async (tx) => {
+      const note = await tx.creditNote.findUniqueOrThrow({
+        where: { id },
+        include: { items: true, sale: { include: { saleItems: { where: LIVE_ITEMS } } } },
+      });
+      // Reinstating a cancelled note returns goods again: check there is still room
+      if (note.status === CreditNoteStatus.CANCELLED && data.status !== CreditNoteStatus.CANCELLED) {
+        assertReturnable(note.items, note.sale.saleItems, await returnedByLine(tx, saleId, id));
+      }
+      return tx.creditNote.update({
+        where: { id },
+        data: {
+          status: data.status,
+          ...(data.reason !== undefined ? { reason: data.reason } : {}),
         },
-      },
+        include: {
+          sale: { include: { customer: true } },
+          issuedBy: { select: { id: true, name: true } }, // never the password hash
+          items: { include: { product: true, saleItem: true } },
+        },
+      });
     });
   }
 
+  /** Product and price always come from the sale: what the browser sends for them is ignored. */
   async create(input: CreateCreditNoteInput) {
-    const sale = await prisma.sale.findUnique({
-      where: { id: input.saleId, ...LIVE_SALE },
-      include: { saleItems: { where: LIVE_ITEMS } },
-    });
-
-    if (!sale) {
-      throw new Error('Venta no encontrada o eliminada.');
-    }
-
     if (!input.items.length) {
-      throw new Error('Debes proporcionar al menos un ítem para la nota de crédito.');
+      throw new CustomError('Debes proporcionar al menos un ítem para la nota de crédito.', 'INVALID_RETURN');
     }
 
-    const saleItemsMap = new Map(sale.saleItems.map((item) => [item.id, item]));
+    return changeSale(input.saleId, async (tx) => {
+      const sale = await tx.sale.findUnique({
+        where: { id: input.saleId, ...LIVE_SALE },
+        include: { saleItems: { where: LIVE_ITEMS } },
+      });
+      if (!sale) throw new CustomError('Venta no encontrada o eliminada.', 'INVALID_RETURN');
+      if (sale.status === 'CANCELLED') throw new CustomError('La venta está anulada.', 'INVALID_RETURN');
 
-    const existingCount = await prisma.creditNote.count({
-      where: { saleId: input.saleId },
-    });
+      const preparedItems = input.items.map((item) => {
+        const line = sale.saleItems.find((l) => l.id === item.saleItemId);
+        if (!line) throw new CustomError('El ítem no pertenece a la venta.', 'INVALID_RETURN');
+        const quantity = item.quantity ?? line.quantity;
+        if (!Number.isInteger(quantity) || quantity <= 0) {
+          throw new CustomError('La cantidad a devolver debe ser un número entero mayor que cero.', 'INVALID_RETURN');
+        }
+        return {
+          saleItemId: line.id,
+          productId: line.productId,
+          quantity,
+          unitPrice: line.unitPrice,
+          total: quantity * line.unitPrice,
+          reason: item.reason,
+        };
+      });
+      assertReturnable(preparedItems, sale.saleItems, await returnedByLine(tx, input.saleId));
 
-    const fallbackNumber = `${sale.saleNumber}-NC${String(existingCount + 1).padStart(2, '0')}`;
-    const creditNoteNumber = input.creditNoteNumber ?? fallbackNumber;
-
-    const numberExists = await prisma.creditNote.findFirst({
-      where: { creditNoteNumber },
-    });
-
-    if (numberExists) {
-      throw new Error('El número de nota de crédito ya existe.');
-    }
-
-    const preparedItems = input.items.map((item) => {
-      const baseSaleItem = item.saleItemId ? saleItemsMap.get(item.saleItemId) : undefined;
-      const quantity = item.quantity ?? baseSaleItem?.quantity ?? 0;
-      const unitPrice = item.unitPrice ?? baseSaleItem?.unitPrice ?? 0;
-      const productId = item.productId ?? baseSaleItem?.productId;
-      const total = item.total ?? quantity * unitPrice;
-
-      if (!productId) {
-        throw new Error('Cada ítem debe tener un producto asociado.');
+      const existingCount = await tx.creditNote.count({ where: { saleId: input.saleId } });
+      const creditNoteNumber =
+        input.creditNoteNumber ?? `${sale.saleNumber}-NC${String(existingCount + 1).padStart(2, '0')}`;
+      if (await tx.creditNote.findFirst({ where: { creditNoteNumber }, select: { id: true } })) {
+        throw new CustomError('El número de nota de crédito ya existe.', 'INVALID_RETURN');
       }
 
-      return {
-        saleItemId: item.saleItemId,
-        productId,
-        quantity,
-        unitPrice,
-        total,
-        reason: item.reason,
-      };
-    });
-
-    const total = preparedItems.reduce((acc, item) => acc + item.total, 0);
-
-    return prisma.creditNote.create({
-      data: {
-        creditNoteNumber,
-        saleId: input.saleId,
-        issuedById: input.issuedById,
-        total,
-        reason: input.reason,
-        status: input.status ?? CreditNoteStatus.ISSUED,
-        deletedAt: null,
-        items: {
-          create: preparedItems,
+      return tx.creditNote.create({
+        data: {
+          creditNoteNumber,
+          saleId: input.saleId,
+          issuedById: input.issuedById,
+          total: preparedItems.reduce((sum, item) => sum + item.total, 0),
+          reason: input.reason,
+          status: input.status ?? CreditNoteStatus.ISSUED,
+          deletedAt: null,
+          items: { create: preparedItems },
         },
-      },
-      include: {
-        sale: { include: { customer: true } },
-        issuedBy: { select: { id: true, name: true } }, // never the password hash
-        items: {
-          include: {
-            product: true,
-            saleItem: true,
-          },
+        include: {
+          sale: { include: { customer: true } },
+          issuedBy: { select: { id: true, name: true } }, // never the password hash
+          items: { include: { product: true, saleItem: true } },
         },
-      },
+      });
     });
   }
 }
 
 export const creditNoteDatasource = new CreditNoteDatasource();
-

@@ -39,9 +39,9 @@ export async function getProductByIdAction(id: string) {
 }
 
 export async function addProductAction(data: any) {
-  await requireAccess('products:create')
+  const actor = await requireAccess('products:create')
   try {
-    const product = await productController.createProduct(data);
+    const product = await productController.createProduct(data, actor.id);
     return product;
   } catch (error) {
     console.error('Error creating product:', error);
@@ -50,9 +50,9 @@ export async function addProductAction(data: any) {
 }
 
 export async function editProductAction(id: string, data: any) {
-  await requireAccess('products:update')
+  const actor = await requireAccess('products:update')
   try {
-    const product = await productController.updateProduct(id, data);
+    const product = await productController.updateProduct(id, data, actor.id);
     return product;
   } catch (error) {
     console.error('Error updating product:', error);

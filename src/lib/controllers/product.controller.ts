@@ -34,13 +34,13 @@ export class ProductController {
   }
 
 
-  async createProduct(data: any) {
-    return await this.productDatasource.createProduct(data);
+  async createProduct(data: any, userId?: string) {
+    return await this.productDatasource.createProduct(data, userId);
   }
 
 
-  async updateProduct(id: string, data: any) {
-    return await this.productDatasource.updateProduct(id, data);
+  async updateProduct(id: string, data: any, userId?: string) {
+    return await this.productDatasource.updateProduct(id, data, userId);
   }
 
   async deleteProduct(id: string) {

@@ -83,6 +83,7 @@ export default function CreditNoteManagement({
         CreditNoteStatus.CANCELLED,
         noteToCancel.reason ?? undefined
       );
+      if (updated && "error" in updated) throw new Error(updated.error);
       refresh();
       setNoteToCancel(null);
       toast({ title: "Nota de crédito anulada", description: `Nota ${noteToCancel.creditNoteNumber}` });

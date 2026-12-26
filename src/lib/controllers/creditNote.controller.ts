@@ -30,6 +30,10 @@ export class CreditNoteController extends BaseController<CreditNoteDatasource> {
     return this.datasource.updateStatus(id, data);
   }
 
+  async getReturnedQuantities(saleId: string) {
+    return this.datasource.getReturnedQuantities(saleId);
+  }
+
   async getSuggestedNumberForSale(saleId: string) {
     return this.datasource.getSuggestedNumberForSale(saleId);
   }

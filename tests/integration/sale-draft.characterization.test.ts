@@ -168,8 +168,8 @@ describe('charging the draft', () => {
     expect(stored.saleNumber).toBe(nextNumberOf(checkout))
     expect(stored.total).toBe(22000 + 10500 + 27000)
     const tax = 22000 / 11 + 10500 / 21 + 27000 / 11
-    expect(stored.tax).toBeCloseTo(tax, 6)
-    expect(stored.subtotal).toBeCloseTo(stored.total - tax, 6)
+    expect(stored.tax).toBe(Math.round(tax)) // whole guaraníes
+    expect(stored.subtotal).toBe(stored.total - stored.tax)
     expect(stored.discount).toBe(3000) // (10000 - 9000) * 3
     expect(stored.customerId).toBe(customer.id)
     expect(stored.cashRegisterId).toBeTruthy()
@@ -223,13 +223,13 @@ describe('charging the draft', () => {
     expect((await sale(view.id)).total).toBe(20000)
   })
 
-  it('does not change product stock (stock is not decremented by a sale today)', async () => {
+  it('takes the sold units out of stock', async () => {
     const { cashier } = await seedStore()
     const product = await makeProduct({ stock: 10 })
     const cart = new SaleDraftController(cashier.id)
     await cart.addItem(product.id, 4)
     await cart.charge([{ method: 'CASH', amount: 40000 }])
-    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).stock).toBe(10)
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).stock).toBe(6)
   })
 
   it('keeps carts of different cashiers/checkouts separate', async () => {

@@ -239,6 +239,7 @@ model Sale {
   customerId     String?    @db.ObjectId
   checkoutId     String     @db.ObjectId // Which checkout/cash register was used
   cashRegisterId String?    @db.ObjectId // Which cash register session this sale belongs to
+  stockTracked   Boolean? // false/missing on sales charged before the stock ledger
   notes          String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
@@ -678,4 +679,28 @@ model SyncTombstone {
 
   @@index([deletedAt])
   @@index([companyId])
+}
+
+enum StockMovementType {
+  INITIAL // opening balance
+  SALE
+  RETURN
+  ADJUSTMENT // manual edit of the stock
+}
+
+// Why the stock of a product changed. Product.stock is the sum of these.
+// No relations on purpose: the history stays when a product is deleted.
+model StockMovement {
+  id        String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String            @default("000000000000000000000000") @db.ObjectId
+  productId String            @db.ObjectId
+  quantity  Int // signed
+  type      StockMovementType
+  saleId    String?           @db.ObjectId
+  userId    String?           @db.ObjectId
+  createdAt DateTime          @default(now())
+
+  @@index([companyId, productId, createdAt])
+  @@index([saleId])
+  @@index([productId])
 }

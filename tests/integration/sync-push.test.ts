@@ -51,7 +51,8 @@ describe('push: the whole chain of an offline day', () => {
       saleNumber: sale.saleNumber, status: 'COMPLETED', total: sale.totals.total, userId: w.cashier.id,
       checkoutId: w.checkout.id, customerId: cust.cloudId, cashRegisterId: reg.cloudId,
     })
-    expect(stored.tax).toBeCloseTo(sale.totals.tax, 6)
+    expect(stored.tax).toBe(Math.round(sale.totals.tax))
+    expect(stored.subtotal).toBe(stored.total - stored.tax)
     expect(stored.saleItems).toHaveLength(2)
     expect(stored.transactions).toHaveLength(1)
     expect(stored.transactions[0]).toMatchObject({ paymentMethod: 'CASH', movement: 'INCOME', amount: sale.totals.total, cashRegisterId: reg.cloudId })

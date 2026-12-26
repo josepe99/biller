@@ -1,4 +1,4 @@
-import { adoptOrphanRecords, ensureFirstCompany } from '../src/lib/company/backfill'
+import { adoptOrphanRecords, ensureFirstCompany, upgradeAccounting } from '../src/lib/company/backfill'
 import { prisma, unscopedPrisma } from '../src/lib/prisma'
 import { setFallbackCompany } from '../src/lib/tenant/context'
 import { permissions } from '../src/lib/constants/permissions'
@@ -700,6 +700,7 @@ async function main() {
   console.log('   - Admin: admin@pos.com / admin123')
   console.log('   - Manager: manager@pos.com / manager123')
   console.log('   - Cashier: cashier@pos.com / cashier123')
+  await upgradeAccounting(unscopedPrisma)
 }
 
 main()

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { deleteWithTombstone } from '../sync/tombstones';
 import { prisma } from '../prisma';
+import { inTransaction, moveStock } from '../stock/ledger';
 import { buildPage, normalizePagination, type PaginationParams } from '../utils/pagination';
 
 export class ProductDatasource {
@@ -159,12 +160,11 @@ export class ProductDatasource {
     };
   }
 
-  async createProduct(data: any) {
-    const product = await prisma.product.create({ 
-      data,
-      include: {
-        category: true
-      }
+  async createProduct(data: any, userId?: string) {
+    const product = await inTransaction(async (tx) => {
+      const created = await tx.product.create({ data, include: { category: true } });
+      await moveStock(tx, { productId: created.id, quantity: created.stock, type: 'INITIAL', userId });
+      return created;
     });
     
     // Transform the data to match the frontend Product type
@@ -180,13 +180,12 @@ export class ProductDatasource {
     };
   }
 
-  async updateProduct(id: string, data: any) {
-    const product = await prisma.product.update({ 
-      where: { id }, 
-      data,
-      include: {
-        category: true
-      }
+  async updateProduct(id: string, data: any, userId?: string) {
+    const product = await inTransaction(async (tx) => {
+      const before = await tx.product.findUniqueOrThrow({ where: { id }, select: { stock: true } });
+      const updated = await tx.product.update({ where: { id }, data, include: { category: true } });
+      await moveStock(tx, { productId: id, quantity: updated.stock - before.stock, type: 'ADJUSTMENT', userId });
+      return updated;
     });
     
     // Transform the data to match the frontend Product type

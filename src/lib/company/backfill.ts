@@ -4,6 +4,7 @@
  */
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { GLOBAL_MODELS } from '../tenant/scope'
+import { MONEY_FIELDS } from '../money'
 
 const tenantModels = () => Prisma.dmmf.datamodel.models.filter((model) => !GLOBAL_MODELS.has(model.name))
 
@@ -66,4 +67,42 @@ export async function ensureFirstCompany(client: PrismaClient, name: string): Pr
   const existing = await client.company.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } })
   if (existing) return existing.id
   return (await client.company.create({ data: { name, planCode: 'NEGOCIO_PRO' }, select: { id: true } })).id
+}
+
+/** Rounds amounts stored with decimals. Raw, so `updatedAt` (the local servers' cursor) stays. */
+async function roundMoney(client: PrismaClient): Promise<void> {
+  for (const [model, fields] of Object.entries(MONEY_FIELDS)) {
+    for (const field of fields) {
+      await client.$runCommandRaw({
+        update: model,
+        updates: [{ q: { [field]: { $type: 'double' } }, u: [{ $set: { [field]: { $round: [`$${field}`, 0] } } }], multi: true }],
+      })
+    }
+  }
+  // Subtotal and IVA were rounded on their own: make them add up again
+  await client.$runCommandRaw({
+    update: 'Sale',
+    updates: [{ q: { tax: { $type: 'number' } }, u: [{ $set: { subtotal: { $subtract: ['$total', '$tax'] } } }], multi: true }],
+  })
+}
+
+/** Gives every product an opening movement for the stock it already has. */
+async function openStockLedger(client: PrismaClient): Promise<void> {
+  const opened = new Set(
+    (await client.stockMovement.findMany({ where: { type: 'INITIAL' }, select: { productId: true } })).map((m) => m.productId),
+  )
+  const moved = new Map(
+    (await client.stockMovement.groupBy({ by: ['productId'], _sum: { quantity: true } })).map((m) => [m.productId, m._sum.quantity ?? 0]),
+  )
+  const products = await client.product.findMany({ select: { id: true, companyId: true, stock: true } })
+  const data = products
+    .filter((p) => !opened.has(p.id) && p.stock !== (moved.get(p.id) ?? 0))
+    .map((p) => ({ companyId: p.companyId, productId: p.id, quantity: p.stock - (moved.get(p.id) ?? 0), type: 'INITIAL' as const }))
+  if (data.length) await client.stockMovement.createMany({ data })
+}
+
+/** Upgrade step for data written before the accounting base. Safe to run again. */
+export async function upgradeAccounting(client: PrismaClient): Promise<void> {
+  await roundMoney(client)
+  await openStockLedger(client)
 }
