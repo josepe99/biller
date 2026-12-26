@@ -179,6 +179,7 @@ export default function InventoryModule({
     const barcodeValue = formData.get('barcode') as string
     const ivaValue = formData.get('iva') as string
     const discountValue = formData.get('discount') as string
+    const costValue = formData.get('cost') as string
     const categoryName = formData.get('category') as string
 
     const selectedCategory = categoriesData.find(cat => cat.name === categoryName)
@@ -188,6 +189,8 @@ export default function InventoryModule({
       barcode: barcodeValue,
       name: formData.get('name') as string,
       price: parseFloat(formData.get('price') as string),
+      // The price field sends 0 when left empty, which means "no cost", not "free"
+      cost: Number(costValue) > 0 ? Number(costValue) : null,
       stock: parseInt(formData.get('stock') as string),
       categoryId: categoryId,
       iva: parseInt(ivaValue),

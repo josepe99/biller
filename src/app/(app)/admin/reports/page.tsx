@@ -15,6 +15,14 @@ const reportItems = [
     color: "text-blue-600 dark:text-blue-400",
   },
   {
+    title: "Análisis del negocio",
+    description: "Margen, IVA, movimientos de stock y comparaciones, con Excel",
+    href: "/admin/reports/analysis",
+    icon: TrendingUp,
+    color: "text-orange-600 dark:text-orange-400",
+    fullOnly: true,
+  },
+  {
     title: "Cajeros con más ventas",
     description: "Ranking de cajeros por volumen de ventas",
     href: "/admin/reports/top-cashiers",

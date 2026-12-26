@@ -1,36 +1,16 @@
 /**
  * The questions an AI client can ask. All of them only read, inside the company in context.
- * A "day" is a day in Paraguay, which has been UTC-3 all year since October 2024.
  */
 import { z } from 'zod'
-import { SaleStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { LIVE_ITEMS } from '@/lib/constants/sale-filters'
+import { checkPeriod, dayOf, periodShape, salesOf } from '@/lib/reports/period'
 
-const OFFSET_MS = 3 * 3_600_000
-const DAY_MS = 86_400_000
-const MAX_DAYS = 366
-
-const date = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use dates as YYYY-MM-DD')
-  .refine((value) => !Number.isNaN(Date.parse(value)), 'Not a real date')
-
-const period = z
-  .object({ from: date, to: date, limit: z.number().int().min(1).max(100).default(20) })
-  .refine((p) => p.from <= p.to, '"from" must not be after "to"')
-  .refine((p) => Date.parse(p.to) - Date.parse(p.from) < MAX_DAYS * DAY_MS, `At most ${MAX_DAYS} days`)
+const period = checkPeriod(z.object({ ...periodShape, limit: z.number().int().min(1).max(100).default(20) }))
 
 const stockQuery = z.object({
   threshold: z.number().int().min(0).default(5),
   limit: z.number().int().min(1).max(100).default(20),
-})
-
-/** Charged sales of the period (credit notes that refund a whole sale take it out). */
-const salesOf = ({ from, to }: { from: string; to: string }) => ({
-  status: SaleStatus.COMPLETED,
-  createdAt: { gte: new Date(`${from}T00:00:00-03:00`), lte: new Date(`${to}T23:59:59.999-03:00`) },
-  ...LIVE_ITEMS,
 })
 
 async function salesSummary(args: z.infer<typeof period>) {
@@ -44,7 +24,7 @@ async function salesSummary(args: z.infer<typeof period>) {
   let vatGs = 0
   let discountGs = 0
   for (const sale of sales) {
-    const day = new Date(sale.createdAt.getTime() - OFFSET_MS).toISOString().slice(0, 10)
+    const day = dayOf(sale.createdAt)
     const row = days.get(day) ?? { date: day, salesCount: 0, totalGs: 0 }
     row.salesCount++
     row.totalGs += sale.total

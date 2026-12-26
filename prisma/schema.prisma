@@ -327,6 +327,8 @@ model SaleItem {
   total           Float
   listPrice       Float? // price before the product discount (null on old sales)
   discountPercent Int? // product discount applied, % (null/0 = none)
+  unitCost        Float? // product cost when sold (null: not set, or sold before it was recorded)
+  iva             Int? // VAT rate when sold
   productId       String    @db.ObjectId
   saleId          String    @db.ObjectId
   createdAt       DateTime  @default(now())

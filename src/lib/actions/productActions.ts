@@ -1,14 +1,19 @@
 "use server"
 
-import { requireAccess } from '@/lib/utils/guard'
+import { can, requireAccess, type AuthorizedActor } from '@/lib/utils/guard'
 import { ProductController } from '@/lib/controllers/product.controller';
 
 const productController = new ProductController();
 
+/** What a product costs the shop is only for who may edit products. */
+function withoutCost<T extends { cost?: number | null }>(actor: AuthorizedActor, products: T[]): T[] {
+  return can(actor.permissions, 'products:update') ? products : products.map(({ cost, ...rest }) => rest as T)
+}
+
 export async function getProductsAction(limit?: number) {
-  await requireAccess('products:read', 'sales:create')
+  const actor = await requireAccess('products:read', 'sales:create')
   try {
-    return productController.getAllProducts(limit);
+    return withoutCost(actor, await productController.getAllProducts(limit));
   } catch (error) {
     return [];
   }
@@ -25,14 +30,16 @@ export type ProductsPageParams = {
 
 /** Paginated + filtered products: `{ items, totalCount, page, pageSize, totalPages }`. */
 export async function getProductsPageAction(params: ProductsPageParams = {}) {
-  await requireAccess('products:read', 'sales:create')
-  return await productController.getProductsPage(params);
+  const actor = await requireAccess('products:read', 'sales:create')
+  const page = await productController.getProductsPage(params);
+  return { ...page, items: withoutCost(actor, page.items) };
 }
 
 export async function getProductByIdAction(id: string) {
-  await requireAccess('products:read', 'sales:create')
+  const actor = await requireAccess('products:read', 'sales:create')
   try {
-    return productController.getProductById(id);
+    const product = await productController.getProductById(id);
+    return product && withoutCost(actor, [product])[0];
   } catch (error) {
     return null;
   }

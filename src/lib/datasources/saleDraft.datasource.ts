@@ -38,6 +38,8 @@ export interface DraftLinePrices {
   total: number
   listPrice: number
   discountPercent: number
+  unitCost: number | null
+  iva: number
 }
 
 /** Persistence of the open POS cart: a Sale with status DRAFT, one live SaleItem per product. */

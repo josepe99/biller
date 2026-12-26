@@ -24,10 +24,11 @@ interface DraftContext {
   cashRegisterId: string
 }
 
-const toClientProduct = (p: DbProduct): Product =>
+const toClientProduct = (p: Omit<DbProduct, 'cost'>): Product =>
   ({ ...p, barcode: p.barcode ?? '', category: p.categoryId ?? '' }) as unknown as Product
 
-const linePrices = (product: DbProduct, quantity: number): DraftLinePrices => {
+/** Prices of a line, plus the cost and VAT rate of the moment (for margin and VAT reports). */
+const linePrices = async (product: Omit<DbProduct, 'cost'>, quantity: number): Promise<DraftLinePrices> => {
   const d = calculateItemDetails(toClientProduct(product), quantity)
   return {
     quantity,
@@ -35,6 +36,8 @@ const linePrices = (product: DbProduct, quantity: number): DraftLinePrices => {
     total: d.lineTotalWithIVA,
     listPrice: product.price,
     discountPercent: d.discountPercent,
+    unitCost: (await prisma.product.findUnique({ where: { id: product.id }, select: { cost: true } }))?.cost ?? null,
+    iva: product.iva,
   }
 }
 
@@ -110,9 +113,9 @@ export class SaleDraftController {
     if (!product) throw new CustomError('Producto no encontrado.', 'PRODUCT_NOT_FOUND')
 
     if (line) {
-      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(product, line.quantity + quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, await linePrices(product, line.quantity + quantity))
     } else {
-      await saleDraftDatasource.createItem(draft.id, product.id, linePrices(product, quantity))
+      await saleDraftDatasource.createItem(draft.id, product.id, await linePrices(product, quantity))
     }
     return this.view(draft.id)
   }
@@ -133,7 +136,7 @@ export class SaleDraftController {
     if (quantity === line.quantity) return toView(draft)
     // Raising or lowering (to at least 1) is free; only removing the product needs an admin
     if (quantity > 0) {
-      await saleDraftDatasource.updateItem(draft.id, line.id, linePrices(line.product, quantity))
+      await saleDraftDatasource.updateItem(draft.id, line.id, await linePrices(line.product, quantity))
       return this.view(draft.id)
     }
 

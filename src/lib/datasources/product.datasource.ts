@@ -55,6 +55,7 @@ export class ProductDatasource {
 
   async getAllProducts(limit?: number) {
     const products = await prisma.product.findMany({
+      omit: { cost: false },
       include: {
         category: true,
       },
@@ -67,6 +68,7 @@ export class ProductDatasource {
       barcode: product.barcode || '',
       name: product.name,
       price: product.price,
+      cost: product.cost,
       stock: product.stock,
       category: product.category?.name || 'Sin categoría',
       iva: (product as any).iva || 10,
@@ -115,6 +117,7 @@ export class ProductDatasource {
     const [products, totalCount] = await Promise.all([
       prisma.product.findMany({
         where,
+        omit: { cost: false },
         include: { category: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         skip,
@@ -128,6 +131,7 @@ export class ProductDatasource {
       barcode: product.barcode || '',
       name: product.name,
       price: product.price,
+      cost: product.cost,
       stock: product.stock,
       category: product.category?.name || 'Sin categoría',
       iva: (product as any).iva || 10,
@@ -140,6 +144,7 @@ export class ProductDatasource {
   async getProductById(id: string) {
     const product = await prisma.product.findUnique({ 
       where: { id },
+      omit: { cost: false },
       include: {
         category: true
       }
@@ -153,6 +158,7 @@ export class ProductDatasource {
       barcode: product.barcode || '',
       name: product.name,
       price: product.price,
+      cost: product.cost,
       stock: product.stock,
       category: product.category?.name || 'Sin categoría',
       iva: (product as any).iva || 10,
@@ -162,7 +168,7 @@ export class ProductDatasource {
 
   async createProduct(data: any, userId?: string) {
     const product = await inTransaction(async (tx) => {
-      const created = await tx.product.create({ data, include: { category: true } });
+      const created = await tx.product.create({ data, omit: { cost: false }, include: { category: true } });
       await moveStock(tx, { productId: created.id, quantity: created.stock, type: 'INITIAL', userId });
       return created;
     });
@@ -173,6 +179,7 @@ export class ProductDatasource {
       barcode: product.barcode || '',
       name: product.name,
       price: product.price,
+      cost: product.cost,
       stock: product.stock,
       category: product.category?.name || 'Sin categoría',
       iva: (product as any).iva || 10,
@@ -183,7 +190,7 @@ export class ProductDatasource {
   async updateProduct(id: string, data: any, userId?: string) {
     const product = await inTransaction(async (tx) => {
       const before = await tx.product.findUniqueOrThrow({ where: { id }, select: { stock: true } });
-      const updated = await tx.product.update({ where: { id }, data, include: { category: true } });
+      const updated = await tx.product.update({ where: { id }, data, omit: { cost: false }, include: { category: true } });
       await moveStock(tx, { productId: id, quantity: updated.stock - before.stock, type: 'ADJUSTMENT', userId });
       return updated;
     });
@@ -194,6 +201,7 @@ export class ProductDatasource {
       barcode: product.barcode || '',
       name: product.name,
       price: product.price,
+      cost: product.cost,
       stock: product.stock,
       category: product.category?.name || 'Sin categoría',
       iva: (product as any).iva || 10,

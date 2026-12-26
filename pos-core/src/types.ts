@@ -24,6 +24,8 @@ export interface Product {
   name: string
   /** Price with IVA included */
   price: number
+  /** What the product costs the shop; only sent to who may edit products */
+  cost?: number | null
   stock: number
   category: string
   /** IVA rate in %: 5 or 10 (anything else is treated as 10) */

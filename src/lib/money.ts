@@ -4,7 +4,7 @@
 export const MONEY_FIELDS: Record<string, readonly string[]> = {
   Product: ['price', 'cost'],
   Sale: ['total', 'subtotal', 'tax', 'discount'],
-  SaleItem: ['unitPrice', 'total', 'listPrice'],
+  SaleItem: ['unitPrice', 'total', 'listPrice', 'unitCost'],
   CreditNote: ['total'],
   CreditNoteItem: ['unitPrice', 'total'],
   Transaction: ['amount'],

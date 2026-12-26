@@ -20,7 +20,11 @@ export const unscopedPrisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
     // Performance optimizations
     errorFormat: "minimal",
-  });
+    // What a product costs the shop travels to browsers with any `include: { product: true }`, so it is
+    // left out of every query unless asked for (`select`, or `omit: { cost: false }`)
+    omit: { product: { cost: true } },
+    // Typed as the plain client: the types still list `cost`, but it only arrives when asked for
+  }) as unknown as PrismaClient;
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = unscopedPrisma;
 

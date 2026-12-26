@@ -290,6 +290,12 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
   if (paid < t.total - TOLERANCE) throw new CommandRejected('PAYMENTS_MISMATCH', 'Los pagos no cubren el total de la venta.')
 
   const createdAt = clampDate(p.createdAt, now)
+  // Cost and VAT rate are the cloud's, never the edge's
+  const sold = await tx.product.findMany({
+    where: { id: { in: p.items.map((i: any) => i.productId) } },
+    select: { id: true, cost: true, iva: true },
+  })
+  const productOf = new Map(sold.map((s) => [s.id, s]))
   const sale = await tx.sale.create({
     data: {
       saleNumber: p.saleNumber, status: 'COMPLETED', ...wholeTotals(t), discount: t.discount,
@@ -299,6 +305,7 @@ async function saleComplete({ tx, edge, cmd, now, hooks, afterCommit }: Ctx): Pr
         create: p.items.map((i: any) => ({
           productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total,
           listPrice: i.listPrice ?? null, discountPercent: i.discountPercent ?? null, createdAt,
+          unitCost: productOf.get(i.productId)?.cost ?? null, iva: productOf.get(i.productId)?.iva ?? null,
           // a removed line stays soft-deleted, with who authorized and who asked (audit trail)
           deletedAt: i.removed ? createdAt : null, deletedById: i.removedById ?? null, requestedById: i.requestedById ?? null,
         })),
