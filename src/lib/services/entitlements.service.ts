@@ -5,6 +5,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { currentCompanyId, prisma } from '@/lib/prisma'
 import { DEFAULT_PLANS, entitlementsOf, monthlyChargeGs, type Entitlements, type PlanDefinition } from '@/lib/plans/plans'
+import { overageDueGs } from '@/lib/plans/billing'
 import { extraUserConfirmation, notInPlan, subscriptionCancelled, userLimitReached } from '@/lib/plans/errors'
 
 export { ensurePlans } from '@/lib/plans/ensure-plans'
@@ -68,7 +69,11 @@ export async function withUserSeat<T>(work: (tx: PrismaClient) => Promise<T>, op
           if (extraUsers > company.extraUsers) {
             await tx.company.update({
               where: { id: companyId },
-              data: { extraUsers, nextChargeGs: monthlyChargeGs(plan, extraUsers) },
+              data: {
+                extraUsers,
+                nextChargeGs:
+                  monthlyChargeGs(plan, extraUsers) + (await overageDueGs(tx as PrismaClient, companyId, plan)),
+              },
             })
           }
         }

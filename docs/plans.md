@@ -45,7 +45,13 @@ plan by hand. After `paid`, only the extra users still active are charged.
   without a user session (pending deliveries, sales synced by a local server) still runs.
 - **Fixed roles:** plans without `customRoles` cannot create or edit roles.
 - **Reports:** sales per cashier needs `fullReports`.
-- `invoiceQuota`, `overagePriceGs` and `mcp` are stored but not enforced yet.
+- **E-invoice quota:** counted on the server, once per sale (`InvoiceUsage`), in the month
+  (Paraguay time) the document is issued. From 80% the shop's admins see a warning. Above the
+  quota invoicing continues and each one costs `overagePriceGs`, charged up to twice the quota;
+  `billing` marks those companies with `pastCap`. A finished month is added to `nextChargeGs` and
+  settled by `paid` (`Company.overageBilledThrough`). Past months use the plan's current values.
+  **Nothing calls `recordInvoice` yet:** it is connected when the POS issues e-invoices (phase 4).
+- `mcp` is stored but not enforced yet.
 
 New companies start on Emprendedor unless a plan is given:
 `npm run company:create -- "Store" admin@store.com "Name" "Lastname" NEGOCIO`.

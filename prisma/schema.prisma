@@ -19,6 +19,7 @@ model Company {
   extraUsers         Int    @default(0) // highest users above the plan since the last payment
   nextChargeGs       Int    @default(0) // what to collect next; kept by the app
   seatLock           Int    @default(0) // bumped to serialize user seat changes
+  overageBilledThrough String? // last month (YYYY-MM) whose invoice overage was collected
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -38,6 +39,18 @@ model Plan {
   mcp              Boolean
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+// One e-invoice counted against the monthly quota. Unique per sale, so retries count once.
+model InvoiceUsage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String   @default("000000000000000000000000") @db.ObjectId
+  saleId    String   @db.ObjectId
+  period    String // month in Paraguay, YYYY-MM
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, saleId])
+  @@index([companyId, period])
 }
 
 // User model for authentication and user management

@@ -4,6 +4,7 @@
  */
 import type { Company, PrismaClient } from '@prisma/client'
 import { DEFAULT_PLANS, monthlyChargeGs, type PlanDefinition } from './plans'
+import { periodOf, previousPeriod, quotaStatus } from './quota'
 
 async function planOf(client: PrismaClient, code: string): Promise<PlanDefinition> {
   const stored = await client.plan.findFirst({ where: { code } })
@@ -13,19 +14,46 @@ async function planOf(client: PrismaClient, code: string): Promise<PlanDefinitio
 const activeUsersOf = (client: PrismaClient, companyId: string) =>
   client.user.count({ where: { companyId, deletedAt: null } })
 
-async function saveCharge(client: PrismaClient, company: Company, extraUsers: number) {
+/** Invoice overage of the finished months that have not been collected yet. */
+export async function overageDueGs(
+  client: PrismaClient,
+  companyId: string,
+  plan: PlanDefinition,
+  now = new Date(),
+): Promise<number> {
+  const company = await client.company.findUniqueOrThrow({
+    where: { id: companyId },
+    select: { overageBilledThrough: true },
+  })
+  const months = await client.invoiceUsage.groupBy({
+    by: ['period'],
+    where: {
+      companyId,
+      period: { lt: periodOf(now), gt: company.overageBilledThrough ?? '' },
+    },
+    _count: { _all: true },
+  })
+  return months.reduce((total, month) => total + quotaStatus(month._count._all, plan).overageGs, 0)
+}
+
+async function saveCharge(client: PrismaClient, company: Company, extraUsers: number, now: Date) {
   const plan = await planOf(client, company.planCode)
-  const nextChargeGs = monthlyChargeGs(plan, extraUsers)
+  const overage = await overageDueGs(client, company.id, plan, now)
+  const nextChargeGs = monthlyChargeGs(plan, extraUsers) + overage
   if (nextChargeGs !== company.nextChargeGs || extraUsers !== company.extraUsers) {
     await client.company.update({ where: { id: company.id }, data: { extraUsers, nextChargeGs } })
   }
-  return nextChargeGs
+  return { nextChargeGs, overageDueGs: overage }
 }
 
 /** Every company with what it owes, recalculated with the current plan prices. */
-export async function listCharges(client: PrismaClient) {
+export async function listCharges(client: PrismaClient, now = new Date()) {
   const rows = []
   for (const company of await client.company.findMany({ orderBy: { name: 'asc' } })) {
+    const invoices = await client.invoiceUsage.count({
+      where: { companyId: company.id, period: periodOf(now) },
+    })
+    const plan = await planOf(client, company.planCode)
     rows.push({
       id: company.id,
       name: company.name,
@@ -33,17 +61,23 @@ export async function listCharges(client: PrismaClient) {
       status: company.subscriptionStatus,
       activeUsers: await activeUsersOf(client, company.id),
       extraUsers: company.extraUsers,
-      nextChargeGs: await saveCharge(client, company, company.extraUsers),
+      /** E-invoices of the current month, and whether they passed twice the quota */
+      invoices,
+      pastCap: quotaStatus(invoices, plan).pastCap,
+      ...(await saveCharge(client, company, company.extraUsers, now)),
     })
   }
   return rows
 }
 
-/** After collecting: from now on only the extra users in use are charged. */
-export async function markPaid(client: PrismaClient, companyId: string): Promise<number> {
-  const company = await client.company.findUniqueOrThrow({ where: { id: companyId } })
+/** After collecting: finished months are settled and only the extra users in use stay charged. */
+export async function markPaid(client: PrismaClient, companyId: string, now = new Date()): Promise<number> {
+  const company = await client.company.update({
+    where: { id: companyId },
+    data: { overageBilledThrough: previousPeriod(periodOf(now)) },
+  })
   const plan = await planOf(client, company.planCode)
   const inUse =
     plan.extraUserPriceGs === null ? 0 : Math.max(0, (await activeUsersOf(client, companyId)) - plan.includedUsers)
-  return saveCharge(client, company, inUse)
+  return (await saveCharge(client, company, inUse, now)).nextChargeGs
 }

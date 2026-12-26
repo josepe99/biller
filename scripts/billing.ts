@@ -17,7 +17,11 @@ async function main() {
     return
   }
   const rows = await listCharges(prisma)
-  console.table(rows.map((row) => ({ ...row, nextChargeGs: formatParaguayanCurrency(row.nextChargeGs) })))
+  console.table(rows.map((row) => ({
+    ...row,
+    overageDueGs: formatParaguayanCurrency(row.overageDueGs),
+    nextChargeGs: formatParaguayanCurrency(row.nextChargeGs),
+  })))
 }
 
 main()

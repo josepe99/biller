@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import DashboardLayout from '@/components/layout/dashboard-layout'
 import { getServerPermissionsOrNull } from '@/lib/utils/server-auth'
 import { getEntitlements } from '@/lib/services/entitlements.service'
+import { InvoiceQuotaNotice } from '@/components/features/plans/invoice-quota-notice'
+import { accessFor } from '@/lib/utils/server-auth'
 
 /**
  * Shared app shell (sidebar + header). Living in a layout it is mounted once and persists across
@@ -22,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           Tu suscripción está cancelada: podés ver y exportar tus datos, pero no modificarlos.
         </p>
       )}
+      {accessFor(permissions, 'settings').read && <InvoiceQuotaNotice warningOnly />}
       {children}
     </DashboardLayout>
   )

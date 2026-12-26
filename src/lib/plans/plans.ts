@@ -48,6 +48,8 @@ export function entitlementsOf(plan: PlanDefinition, company: { subscriptionStat
     customRoles: plan.customRoles,
     fullReports: plan.fullReports,
     mcp: plan.mcp,
+    invoiceQuota: plan.invoiceQuota,
+    overagePriceGs: plan.overagePriceGs,
   }
 }
 
